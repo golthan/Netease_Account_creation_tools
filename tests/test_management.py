@@ -68,6 +68,23 @@ def test_external_edit_rolls_back_management(tmp_path):
     store.close()
 
 
+def test_external_notes_are_adopted_and_exported_as_text(tmp_path):
+    store=populated(tmp_path)
+    store.change_wwm('botgolthan165','confirmed',note='Original')
+    store.close()
+    path=tmp_path/'accounts.md'
+    path.write_text(path.read_text(encoding='utf8').replace('Original','Sửa &amp; giữ &#124; ghi chú'),encoding='utf8')
+    store=Store(tmp_path)
+    assert 'Sửa &amp; giữ &#124; ghi chú' in store.managed_accounts()[0]['note']
+    assert store.game_accounts()[0]['confirmed_at']
+    store.export_csv(tmp_path/'test.csv')
+    data=list(csv.reader(io.StringIO((tmp_path/'test.csv').read_text(encoding='utf-8-sig'))))
+    assert data[1][-1]=='Sửa & giữ | ghi chú'
+    store.undo_wwm()
+    assert store.managed_accounts()[0]['note']=='Original'
+    store.close()
+
+
 def test_backup_restore_and_interruption_replay(tmp_path):
     store = populated(tmp_path)
     store.confirm_wwm('botgolthan165')

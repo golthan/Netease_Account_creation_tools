@@ -238,6 +238,7 @@ class Store(ManagementStore):
         self.expected_hash = self.digest()
         self.notes = {}
         self._adopt_document()
+        self.adopt_managed_notes()
         if not self.demo:
             with self.db:
                 self.db.executemany(

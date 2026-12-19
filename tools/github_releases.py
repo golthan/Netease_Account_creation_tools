@@ -4,6 +4,7 @@ Credentials remain in memory and are never logged. Run --inspect first.
 """
 import argparse
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -18,6 +19,17 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 REPO = 'golthan/Netease_Account_creation_tools'
 API = 'https://api.github.com/repos/' + REPO
+
+
+class UploadConnection(http.client.HTTPSConnection):
+    def __init__(self, *args, **kwargs):
+        kwargs['blocksize'] = 1024 * 1024
+        super().__init__(*args, **kwargs)
+
+
+class UploadHandler(urllib.request.HTTPSHandler):
+    def https_open(self, request):
+        return self.do_open(UploadConnection, request, context=self._context)
 
 
 def credential():
@@ -49,7 +61,7 @@ class GitHub:
             headers['Content-Length'] = str(os.fstat(data.fileno()).st_size)
         request = urllib.request.Request(url, data=data, headers=headers, method=method)
         try:
-            with urllib.request.urlopen(request, timeout=600) as response:
+            with urllib.request.build_opener(UploadHandler()).open(request, timeout=600) as response:
                 return json.load(response)
         except urllib.error.HTTPError as exc:
             raise RuntimeError(f'GitHub API returned HTTP {exc.code} for {method} {urllib.parse.urlsplit(url).path}') from None
@@ -85,6 +97,7 @@ class GitHub:
                 raise RuntimeError('An existing asset has different contents. It will not be overwritten.')
         else:
             url = release['upload_url'].split('{')[0] + '?name=' + urllib.parse.quote(path.name)
+            total = path.stat().st_size
             with path.open('rb') as stream:
                 class Progress:
                     def __init__(self):
@@ -94,7 +107,7 @@ class GitHub:
                     def read(self, size=-1):
                         block = stream.read(size)
                         self.sent += len(block)
-                        bucket = self.sent * 4 // max(1, path.stat().st_size)
+                        bucket = self.sent * 4 // max(1, total)
                         if bucket > self.bucket:
                             self.bucket = bucket
                             print(path.name, str(min(100, bucket*25))+'%', flush=True)

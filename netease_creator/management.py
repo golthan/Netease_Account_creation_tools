@@ -3,6 +3,7 @@ import csv
 import hashlib
 import io
 import json
+import html
 
 STATES = {'pending': 'Chưa xác nhận', 'confirmed': 'Đã xác nhận',
           'skipped': 'Tạm bỏ qua', 'error': 'Gặp lỗi'}
@@ -44,6 +45,23 @@ class ManagementStore:
         tags = {'WWM chưa xác nhận', 'WWM đã xác nhận', 'WWM tạm bỏ qua', 'WWM gặp lỗi',
                 'WWM', 'Đã xác nhận màn hình tải sau Enter Jianghu'}
         return ' · '.join(x for x in note.split(' · ') if x not in tags and not x.startswith('WWM ID '))
+
+    def adopt_managed_notes(self):
+        from .core import utc_now
+        # All ledger identities have already been checked by _adopt_document.
+        with self.db:
+            for row in self.db.execute('SELECT * FROM account_details').fetchall():
+                if row['username'] not in self.notes:
+                    continue
+                note = self.clean_note(self.notes[row['username']])
+                if note == row['note']:
+                    continue
+                before = {k: row[k] for k in ('state', 'note', 'confirmed_at')}
+                after = dict(before, note=note)
+                self.db.execute('UPDATE account_details SET note=?,changed_at=? WHERE username=?',
+                                (note, utc_now(), row['username']))
+                self.db.execute('INSERT INTO activity(username,action,at,previous,following) VALUES (?,?,?,?,?)',
+                                (row['username'], 'Nhập ghi chú Markdown', utc_now(), json.dumps(before), json.dumps(after)))
 
     def change_wwm(self, username, state=None, note=None, action='Trạng thái WWM'):
         from .core import AppError, utc_now, cell
@@ -114,7 +132,7 @@ class ManagementStore:
         writer.writerow(['Tài khoản', 'Email', 'Đợt', 'Đăng ký', 'WWM', 'Xác nhận lúc', 'Ghi chú'])
         for row in self.managed_accounts():
             writer.writerow([safe(row[k]) for k in ('username', 'email', 'batch_id', 'registration_status')] +
-                            [STATES[row['state']], safe(row['confirmed_at']), safe(row['note'])])
+                            [STATES[row['state']], safe(row['confirmed_at']), safe(html.unescape(row['note']))])
         atomic_write(path, output.getvalue().encode('utf-8-sig'))
 
     @staticmethod
