@@ -9,6 +9,25 @@ from netease_creator.core import AppError, InstanceLock, LogBuffer, Secrets, Sto
 from netease_creator.runner import Runner
 
 
+def test_atomic_write_retries_windows_sharing_violation(tmp_path, monkeypatch):
+    target = tmp_path / 'output.md'
+    target.write_bytes(b'old')
+    original = core.os.replace
+    calls = []
+    def replace(source, destination):
+        calls.append(1)
+        if len(calls) == 1:
+            error = PermissionError('file busy')
+            error.winerror = 32
+            raise error
+        original(source, destination)
+    monkeypatch.setattr(core.os, 'replace', replace)
+    core.atomic_write(target, b'new')
+    assert target.read_bytes() == b'new'
+    assert len(calls) == 2
+    assert not list(tmp_path.glob('*.tmp'))
+
+
 def test_exact_range_duplicate_and_non_monotonic_start(tmp_path):
     store = Store(tmp_path)
     batch = store.reserve('00165', '5')

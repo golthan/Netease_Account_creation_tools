@@ -9,10 +9,13 @@ import sqlite3
 import sys
 import tempfile
 import threading
+import time
 import uuid
 from collections import deque
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
+
+from .management import ManagementStore
 
 LOCAL_TZ = timezone(timedelta(hours=7))
 
@@ -67,7 +70,15 @@ def atomic_write(path: Path, data: bytes):
             f.write(data)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(name, path)
+        for attempt in range(5):
+            try:
+                os.replace(name, path)
+                break
+            except PermissionError as exc:
+                # Windows scanners or preview tools can briefly hold a file open.
+                if os.name != 'nt' or getattr(exc, 'winerror', None) not in (5, 32, 33) or attempt == 4:
+                    raise
+                time.sleep(.05 * (2 ** attempt))
     finally:
         if os.path.exists(name):
             os.unlink(name)
@@ -164,7 +175,7 @@ def cell(value):
     return str(value or '').replace('&', '&amp;').replace('|', '&#124;').replace('<', '&lt;').replace('>', '&gt;').replace('\r', ' ').replace('\n', ' ')
 
 
-class Store:
+class Store(ManagementStore):
     """Durable reservations plus a single human-readable account ledger."""
     def __init__(self, root: Path, demo=False):
         self.root = root
@@ -203,6 +214,7 @@ class Store:
             CREATE TABLE IF NOT EXISTS errors (id INTEGER PRIMARY KEY, username TEXT,
                 at TEXT NOT NULL, step TEXT NOT NULL, message TEXT NOT NULL);
         ''')
+        self.setup_management()
         schema = self.db.execute("SELECT sql FROM sqlite_master WHERE name='accounts'").fetchone()[0]
         if 'sequence INTEGER UNIQUE' in schema:
             # Rebuild the legacy table atomically while preserving child references.
@@ -229,7 +241,7 @@ class Store:
         if not self.demo:
             with self.db:
                 self.db.executemany(
-                    "INSERT OR IGNORE INTO manual_wwm SELECT username, ? FROM accounts WHERE username=? AND status='completed'",
+                    "INSERT OR IGNORE INTO manual_wwm SELECT username, ? FROM accounts WHERE username=? AND status='completed' AND NOT EXISTS (SELECT 1 FROM account_details d WHERE d.username=accounts.username)",
                     [(utc_now(), name) for name, note in self.notes.items()
                      if 'WWM đã xác nhận' in note.split(' · ')])
         self.sync_markdown()
@@ -277,15 +289,22 @@ class Store:
                 raise AppError('accounts.md đã bị sửa ngoài chương trình. Đã dừng; mở lại ứng dụng để đối chiếu, không ghi đè file.')
             lines = ['| Username | Email | Vùng | Thời gian tạo | Mã đợt | Ghi chú |', '| --- | --- | --- | --- | --- | --- |']
             lines.extend(self.foreign_rows)
-            for row in self.db.execute("SELECT * FROM accounts LEFT JOIN game_ids USING(username) LEFT JOIN jianghu_confirmations USING(username) LEFT JOIN manual_wwm USING(username) WHERE status='completed' ORDER BY sequence"):
-                fields = [row['username'], cell(row['email']), 'Vietnam', local_time(row['created_at']), row['batch_id'], self.notes.get(row['username'], 'Mô phỏng' if self.demo else '')]
+            for row in self.db.execute("SELECT * FROM accounts LEFT JOIN game_ids USING(username) LEFT JOIN jianghu_confirmations USING(username) LEFT JOIN manual_wwm USING(username) LEFT JOIN account_details USING(username) WHERE status='completed' ORDER BY sequence"):
+                fields = [row['username'], cell(row['email']), 'Vietnam', local_time(row['created_at']), row['batch_id'],
+                          row['note'] if row['note'] is not None else self.notes.get(row['username'], 'Mô phỏng' if self.demo else '')]
                 pending = 'WWM chưa xác nhận'
-                fields[-1] = ' · '.join(part for part in fields[-1].split(' · ') if part not in (pending, 'WWM đã xác nhận'))
+                fields[-1] = ' · '.join(part for part in fields[-1].split(' · ') if part not in (pending, 'WWM đã xác nhận', 'WWM tạm bỏ qua', 'WWM gặp lỗi'))
                 if row['game_id']:
                     tag = 'WWM ID ' + row['game_id']
                     if tag not in fields[-1].split(' · '):
                         fields[-1] = ' · '.join(filter(None, [fields[-1], tag]))
-                if row['confirmed_at']:
+                if row['state'] is not None:
+                    fields[-1] = ' · '.join(part for part in fields[-1].split(' · ')
+                        if part not in ('WWM', 'Đã xác nhận màn hình tải sau Enter Jianghu'))
+                    tag = {'confirmed': 'WWM đã xác nhận', 'pending': pending,
+                           'skipped': 'WWM tạm bỏ qua', 'error': 'WWM gặp lỗi'}[row['state']]
+                    fields[-1] = ' · '.join(filter(None, [fields[-1], tag]))
+                elif row['confirmed_at']:
                     tag = 'WWM · Đã xác nhận màn hình tải sau Enter Jianghu'
                     if tag not in fields[-1]:
                         fields[-1] = ' · '.join(filter(None, [fields[-1], tag]))
@@ -357,18 +376,17 @@ class Store:
 
     def game_accounts(self):
         with self.guard:
-            return list(self.db.execute("""SELECT username, game_id, COALESCE(confirmed_at, marked_at) AS confirmed_at FROM accounts
-                LEFT JOIN game_ids USING(username) LEFT JOIN jianghu_confirmations USING(username) LEFT JOIN manual_wwm USING(username)
-                WHERE status='completed' ORDER BY accounts.rowid"""))
+            return list(self.db.execute("""SELECT a.username, game_id,
+                CASE WHEN d.state IS NULL THEN COALESCE(j.confirmed_at, m.marked_at)
+                     WHEN d.state='confirmed' THEN d.confirmed_at END AS confirmed_at
+                FROM accounts a LEFT JOIN game_ids USING(username)
+                LEFT JOIN jianghu_confirmations j USING(username)
+                LEFT JOIN manual_wwm m USING(username)
+                LEFT JOIN account_details d USING(username)
+                WHERE status='completed' ORDER BY a.rowid"""))
 
     def confirm_wwm(self, username):
-        with self.guard, self.db:
-            if self.demo or not self.db.execute(
-                "SELECT 1 FROM accounts WHERE username=? AND status='completed'", (username,)
-            ).fetchone():
-                raise AppError('Chỉ xác nhận tài khoản thật đã đăng ký.')
-            self.db.execute('INSERT OR IGNORE INTO manual_wwm VALUES (?,?)', (username, utc_now()))
-            self.sync_markdown()
+        self.change_wwm(username, 'confirmed', action='Xác nhận WWM')
 
     def record_game_id(self, username, game_id, *, seen_loading=False):
         if self.demo or not re.fullmatch('[0-9]{1,32}', game_id):

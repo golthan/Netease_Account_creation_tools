@@ -1,12 +1,15 @@
 """Package a versioned executable without copying any live user data."""
 import hashlib
 import shutil
+import sys
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 release = ROOT / 'dist' / 'NetEaseAccountCreator'
-version = '0.3.6'
+sys.path.insert(0, str(ROOT))
+from netease_creator import __version__
+version = __version__
 exe = release / f'NetEaseAccountCreator-{version}.exe'
 digest = hashlib.sha256(exe.read_bytes()).hexdigest()
 for name in ('HUONG_DAN.md', 'VALIDATION.md'):

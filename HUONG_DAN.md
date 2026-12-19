@@ -1,79 +1,37 @@
-# NetEase Account Creator — Hướng dẫn sử dụng
+# NetEase Account Creator 0.4.0
 
-## Bản 0.3.6 · Hàng đợi Where Winds Meet
+Đóng phiên cũ, mở `NetEaseAccountCreator-0.4.0.exe` trong cùng thư mục để giữ tiến độ. Nếu tải ZIP từ GitHub, giải nén toàn bộ gói. Giữ thư mục `browsers` và `.state` cạnh EXE.
 
-Đóng bản cũ và mở `NetEaseAccountCreator-0.3.6.exe` cùng thư mục để giữ dữ liệu. Trong ZIP, mở `NetEaseAccountCreator.exe`.
+| Tab | Cách sử dụng |
+| --- | --- |
+| Tổng quan | Xem tiến độ và lịch sử. Nhấp đúp một đợt để xem tài khoản ở tab Lập tài khoản. CSV có thể mở bằng Excel. |
+| Lập tài khoản | Chọn tiền tố, số bắt đầu và số lượng. Bắt đầu hoặc tiếp tục đợt. Dừng khi có lỗi. |
+| Where Winds Meet | Tìm theo tên, email hoặc ghi chú. Lọc trạng thái, chọn tài khoản từ bảng hoặc hộp chọn. |
+| Cài đặt | Lưu đường dẫn launcher, tùy chọn hiển thị trên cùng, âm thanh và sao lưu tự động. |
 
-Tab **Where Winds Meet** hiển thị danh sách đã xác nhận bên trái và số còn lại bên phải. Khi mở ứng dụng, các dòng có ghi chú riêng **WWM đã xác nhận** trong `accounts.md` được đồng bộ với dữ liệu nội bộ. Nếu bản cũ thêm cả trạng thái chờ trên cùng dòng, ứng dụng giữ xác nhận. ID cũ vẫn được bảo toàn.
+Trong tab WWM, bấm **Mở launcher và bấm Enter Game**. Nút này chỉ mở game. Giữ launcher phía trước để chương trình tìm nút Enter Game trong tối đa 30 giây. Nếu nhận diện thất bại, chương trình thông báo để bạn bấm trực tiếp.
 
-Sau khi tự kiểm tra tài khoản trong game, chọn đúng tên và bấm **Chuyển tiếp tài khoản tiếp theo**. Mỗi lần bấm xác nhận tài khoản đang chọn, lưu vào `accounts.md` và chuyển đến tên đầu tiên còn chờ. Bạn không cần nhập ID. Trạng thái này do bạn xác nhận, ứng dụng không kiểm tra máy chủ. Hãy đóng ứng dụng trước khi chỉnh file thủ công.
+Bấm **Sao chép tài khoản**, dán vào game. Bấm **Sao chép mật khẩu**, dán trong 20 giây. Chương trình không theo dõi Ctrl+V. Mật khẩu riêng của tài khoản được ưu tiên, nếu chưa lưu riêng thì dùng ô mật khẩu chung ở tab đầu. **Đặt mật khẩu riêng** chỉ lưu giá trị trong ứng dụng, không đổi mật khẩu trên NetEase.
 
-Trong tab **Lập tài khoản**, nhập tiền tố, số bắt đầu và số lượng. Tiền tố mặc định là `botgolthan`. Ứng dụng nhận 1–64 ký tự, bắt đầu bằng chữ Latin, cho phép chữ không dấu, số và dấu gạch dưới. NetEase có thể áp dụng yêu cầu riêng. Với `newname`, 165 và 2, dải dự kiến là `newname165` đến `newname166`. Chương trình kiểm tra trùng toàn bộ tên, bỏ qua khác biệt chữ hoa và chữ thường. Đợt đang dở giữ nguyên tên khi tiếp tục.
+Sau khi tự đăng nhập và kiểm tra nhân vật, bấm **Chuyển tiếp tài khoản tiếp theo**. Chương trình lưu xác nhận vào cơ sở dữ liệu và `accounts.md`, rồi chọn tên tiếp theo đang chờ theo thứ tự lưu.
 
-Trong tab **Where Winds Meet**, chọn **Mở launcher và bấm Enter Game**. Bạn cũng có thể chọn **Mở game khi xong đợt** ở tab đầu. Giữ launcher ở phía trước. Trong 30 giây, ứng dụng tìm nút **Enter Game** theo mẫu tiếng Anh và chỉ bấm một lần nếu nhận diện được. Nếu launcher đổi giao diện, bị che hoặc game chưa mở, hãy bấm thủ công.
+| Thao tác WWM | Kết quả |
+| --- | --- |
+| Tạm bỏ qua | Ghi trạng thái tạm bỏ qua và chuyển sang tài khoản đang chờ tiếp theo |
+| Gặp lỗi | Ghi trạng thái gặp lỗi rồi chuyển tiếp |
+| Đưa về chờ | Đưa tài khoản đang chọn về danh sách chờ |
+| Hoàn tác | Hoàn tác thao tác WWM hoặc ghi chú gần nhất và chọn lại tài khoản đó |
+| Lưu ghi chú | Giữ ghi chú qua các lần đóng/mở chương trình |
+| Mini Mode | Cửa sổ nhỏ với cùng tài khoản và các nút sao chép, chuyển tiếp |
 
-### Sao chép thông tin đăng nhập
+Có thể tìm lại tài khoản tạm bỏ qua hoặc gặp lỗi bằng bộ lọc, rồi đưa về chờ. Dòng Tiếp theo hiển thị tối đa ba tên đang chờ.
 
-Nút **Mở launcher và bấm Enter Game** chỉ mở game. Chọn tên đang xử lý, nhấn **Sao chép tài khoản** rồi dán vào ô tên. Nhấn **Sao chép mật khẩu** để lấy mật khẩu dùng chung hiện tại từ tab Lập tài khoản rồi dán trong 20 giây. Bạn có thể dùng Ctrl+V hoặc menu Dán nếu game hỗ trợ.
+**Tạm dừng** chờ xử lý xong tài khoản đăng ký hiện tại rồi dừng. **Dừng** yêu cầu ngắt tại điểm kiểm tra tiếp theo, có thể cần đối chiếu nếu đã gửi đăng ký. Cả hai đều cần bạn bấm Tiếp tục để chạy lại.
 
-Ứng dụng không theo dõi thao tác dán. Mật khẩu được xóa sau 20 giây, khi đổi tài khoản, chuyển tab hoặc đóng ứng dụng nếu clipboard vẫn giữ nội dung đã sao chép.
+Sao lưu tự động được bật sẵn, chạy khi mở, khi hoàn tất đợt hoặc đóng ứng dụng và mỗi 10 phút nếu dữ liệu thay đổi. Chương trình giữ 10 ZIP gần nhất trong `backups/`. Bản sao lưu gồm SQLite, Markdown, cấu hình và các tệp kho Windows đã bảo vệ. Chọn **Sao lưu ngay** khi cần bản riêng trước một thay đổi.
 
-## Bản sửa 0.1.1
+Để khôi phục, dừng đợt đang chạy, vào Cài đặt và chọn **Khôi phục từ ZIP**. Chương trình kiểm tra ZIP trên bản sao, hỏi xác nhận thay thế và tạo bản sao hiện trạng trước khi áp dụng. Yêu cầu khôi phục được lưu để tiếp tục khi mở lại nếu bị gián đoạn. Giữ nguyên `.state` khi gặp lỗi khôi phục.
 
-Sửa lỗi `TimeoutError` ở `form_ready` khi dữ liệu quốc gia chưa tải xong: chương trình chờ ô Country/Region sẵn sàng, chỉ mở danh sách khi cần đổi quốc gia và xác nhận Vietnam sau khi chọn. Log ghi riêng bước chọn quốc gia, điền email, xác nhận email và chọn điều khoản; thông báo lỗi không còn lặp hai lần.
+Dữ liệu thử ở `.demo/` và mật khẩu mô phỏng được lưu riêng. Đóng ứng dụng trước khi sửa `accounts.md` bên ngoài. Các ghi chú WWM đã xác nhận từ bản cũ được đồng bộ khi mở bản mới. ID cũ được giữ lại.
 
-Nếu đang dùng bản cũ trong thư mục dự án, đóng cửa sổ cũ rồi mở `NetEaseAccountCreator-0.1.1.exe` trong cùng thư mục. Giữ nguyên `.state` và `accounts.md`, chọn đợt chưa hoàn tất rồi nhấn **Tiếp tục**. Không bấm Bắt đầu lại cùng dải tên đã dành trước. Bản ZIP 0.1.1 dùng tên khởi chạy tiêu chuẩn `NetEaseAccountCreator.exe`.
-
-Mở `NetEaseAccountCreator.exe` trong thư mục đã giải nén. Giữ nguyên thư mục `browsers` đi kèm; không cần cài Python hoặc mở code.
-
-## Chạy một đợt
-
-1. Nhập **Số bắt đầu** và **Số lượng**. Ví dụ 165 và 5 cho dải `botgolthan165` đến `botgolthan169`.
-2. Kiểm tra mật khẩu dùng chung. Mật khẩu đã cấu hình được lưu bằng Windows DPAPI; nếu dùng tài khoản Windows khác, nhập lại một lần. Không lưu mật khẩu vào Markdown hoặc log.
-3. Đọc và chọn ô chấp nhận điều khoản NetEase. Vùng đăng ký luôn được kiểm tra là Vietnam.
-4. Nhấn **Bắt đầu**. Theo dõi trình duyệt và khung **Nhật ký chạy**. Chỉ chạy một tài khoản tại một thời điểm.
-5. Tài khoản hoàn tất được tự ghi vào `accounts.md` cạnh `.exe`. Nút **Mở accounts.md** mở đúng file này.
-
-## Nếu gặp lỗi hoặc CAPTCHA
-
-Ứng dụng dừng cả đợt và hiển thị nguyên nhân. Không tự gửi lại form, không đổi email, không chạy sang tài khoản tiếp theo. CAPTCHA cần được xử lý trong trình duyệt. Sau khi xử lý, nhấn **Tiếp tục** để kiểm tra trạng thái hiện tại.
-
-Nếu đã gửi đăng ký nhưng chưa xác định được kết quả, không đăng ký lại tên đó. Chọn dòng tài khoản và nhấn **Đối chiếu**. Ứng dụng kiểm tra màn hình đăng ký thành công còn mở; nếu đã đóng phiên, bạn cần tự đăng nhập, kiểm tra username/email/Vietnam/mật khẩu rồi xác nhận thủ công. Bản này chưa tự động đối chiếu bằng đăng nhập sau khi mất phiên.
-
-Chọn đợt cũ ở ô **Đợt chưa hoàn tất** để tiếp tục. Mở lại ứng dụng luôn ở trạng thái dừng. Có thể bắt đầu đợt mới với dải không trùng; các tên đã dành trước vẫn được giữ để tránh nhầm.
-
-**Tạm dừng / Dừng** ngừng thao tác tiếp theo và lưu trạng thái. Một yêu cầu đã gửi đến máy chủ có thể đã được xử lý; chương trình sẽ không mặc định coi yêu cầu đó là thất bại rồi gửi lại. Đóng ứng dụng có thể cần chờ thao tác trình duyệt hiện tại hết thời hạn trước khi lưu xong phiên.
-
-## Nhật ký
-
-Khung log có bộ lọc, sao chép, xóa hiển thị và tự cuộn. Log chỉ lưu tối đa 5.000 dòng trong phiên đang mở. Xóa hiển thị không xóa tài khoản hoặc tiến độ. Lỗi quan trọng vẫn lưu nội bộ để khôi phục.
-
-## Mô phỏng
-
-Chọn **Mô phỏng (không tạo tài khoản)** để thử giao diện và cách lưu. Chế độ này không truy cập NetEase hoặc Temp Mail; kết quả chỉ nằm trong `.demo/accounts.md`, được đánh dấu rõ là dữ liệu mô phỏng. Bỏ chọn để quay lại chế độ thật.
-
-## Dữ liệu cần giữ
-
-```text
-NetEaseAccountCreator.exe
-browsers/                 Thành phần trình duyệt đi kèm
-accounts.md               Danh sách tài khoản thật đã xác nhận
-.state/                   Tiến độ, lịch sử lỗi, mật khẩu và phiên được mã hóa
-.demo/                    Chỉ có khi sử dụng chế độ mô phỏng
-```
-
-Khi di chuyển chương trình, chuyển cả thư mục. Không xóa `.state` để chạy lại một tên đã dành trước. Nếu sửa `accounts.md` khi ứng dụng đang mở, chương trình dừng để tránh ghi đè; đóng và mở lại để đối chiếu. Có thể thêm ghi chú ở cột Ghi chú và ngoài các vùng đánh dấu của chương trình; không sửa username/email của tài khoản đã xác nhận.
-
-## Phạm vi đã triển khai
-
-- Giao diện Windows, dải tên tùy chọn, log trực tiếp, lưu SQLite/Markdown, chống trùng, dừng lỗi và mô phỏng.
-- Điều khiển trình duyệt thường để lấy email Temp Mail, mở form NetEase, đọc thư xác minh, điền username/mật khẩu và kiểm tra màn hình thành công.
-- Đã kiểm tra trang đăng nhập/form đầu của NetEase và trường email Temp Mail trên website thực tế. Selector các bước sau được đối chiếu với mã giao diện công khai của NetEase.
-- Luồng tạo tài khoản được kiểm thử bằng trình duyệt với website mô phỏng. **Chưa kiểm chứng việc tạo tài khoản thật từ đầu đến cuối.** Website thay đổi, hộp thư không hiển thị người gửi hoặc dịch vụ chặn đăng ký có thể khiến chương trình dừng để xử lý.
-- Không vượt CAPTCHA hoặc giới hạn dịch vụ. Email tạm thời có thể hết hạn, ảnh hưởng khả năng khôi phục tài khoản.
-
-## Dành cho người phát triển
-
-Mã nguồn ở `netease_creator/`; chạy kiểm thử bằng `python -m pytest -q`. `build.ps1` chuẩn bị môi trường, kiểm thử và đóng gói bằng PyInstaller. Các kiểm thử dùng dữ liệu tạm và website mô phỏng, không tạo tài khoản thật. Trên môi trường sandbox chặn Windows DPAPI, chạy kiểm thử dưới tài khoản Windows bình thường với thư mục tạm có quyền ghi.
-
-Tham chiếu: [Playwright — Browsers](https://playwright.dev/python/docs/browsers), [PyInstaller — Usage](https://pyinstaller.org/en/stable/usage.html).
+Bản phát hành và mã nguồn nằm tại [GitHub](https://github.com/golthan/Netease_Account_creation_tools). Tệp Source code trên GitHub chỉ chứa mã nguồn. Chọn ZIP Windows trong Assets để chạy chương trình.

@@ -1,0 +1,53 @@
+name: Windows tests and releases
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m playwright install chromium
+      - run: python -m pytest tests -q --basetemp "${{ runner.temp }}/netease-tests"
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.browsers
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m playwright install chromium
+      - shell: pwsh
+        run: |
+          $version = (python -c "from netease_creator import __version__; print(__version__)").Trim()
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw 'Tag and source version differ' }
+          python -m PyInstaller --noconfirm --onefile --windowed --name "NetEaseAccountCreator-$version" --distpath dist/NetEaseAccountCreator --workpath build --specpath build --exclude-module pytest main.py
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+          python tools/package_release.py
+          python tools/package_patch.py
+          if ($LASTEXITCODE -ne 0) { throw 'Packaging failed' }
+      - shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view $env:GITHUB_REF_NAME
+          if ($LASTEXITCODE -eq 0) { Write-Output 'Existing release preserved'; exit 0 }
+          $version = (python -c "from netease_creator import __version__; print(__version__)").Trim()
+          gh release create $env:GITHUB_REF_NAME "dist/NetEaseAccountCreator-Windows-$version.zip" "dist/NetEaseAccountCreator/SHA256-$version.txt" --title "NetEase Account Creator $version" --notes-file CHANGELOG.md --verify-tag
+          if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }

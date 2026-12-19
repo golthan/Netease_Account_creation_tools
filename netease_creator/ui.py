@@ -12,12 +12,14 @@ from .core import AppError, InstanceLock, LogBuffer, Secrets, Store, app_directo
 from .runner import Runner
 from .core import validate_prefix
 from . import __version__
+from .management_ui import ManagementUI
+from .storage import finish_restore, apply_restore, cleanup_restore_stages, preferences
 
 LEVELS = {'Tất cả': None, 'Thông tin': 'THÔNG TIN', 'Thành công': 'THÀNH CÔNG', 'Cảnh báo': 'CẢNH BÁO', 'Lỗi': 'LỖI'}
 STATUSES = {'planned': 'Chưa chạy', 'email_ready': 'Đã lấy email', 'registering': 'Đang đăng ký', 'waiting_email': 'Chờ mã', 'completed': 'Hoàn tất', 'needs_user': 'Chờ xử lý', 'needs_review': 'Cần đối chiếu', 'failed': 'Lỗi', 'cancelled': 'Đã dừng'}
 
 
-class Application:
+class Application(ManagementUI):
     def __init__(self, root: tk.Tk, directory=None, smoke=False):
         self.root = root
         self.directory = Path(directory or app_directory())
@@ -28,8 +30,10 @@ class Application:
         self.shutting_down = False
         self.mode_changing = False
         self.smoke = smoke
+        self.setup_management_ui()
         self.root.title(f'NetEase Account Creator — {__version__}')
-        self.root.geometry('1180x860')
+        self.root.geometry(self.settings['geometry'])
+        self.root.attributes('-topmost', self.settings['topmost'])
         self.root.minsize(980, 720)
         self.root.configure(bg='#f2f5fa')
         self.root.protocol('WM_DELETE_WINDOW', self.close)
@@ -41,6 +45,8 @@ class Application:
         self.open_store(False)
         self.load_password()
         self.root.after(100, self.poll)
+        self.tabs.select(self.settings['tab'])
+        self.backup_timer = self.root.after(1500, self.scheduled_backup)
 
     def build_ui(self):
         style = ttk.Style()
@@ -48,7 +54,10 @@ class Application:
         style.configure('.', font=('Segoe UI', 10))
         style.configure('TFrame', background='#f2f5fa')
         style.configure('TLabel', background='#f2f5fa', foreground='#17243b')
+        style.configure('TLabelframe', background='#f2f5fa', bordercolor='#dbe3ef')
+        style.configure('TLabelframe.Label', background='#f2f5fa', foreground='#245ac6', font=('Segoe UI Semibold', 11))
         style.configure('TButton', padding=(12, 7))
+        style.configure('TProgressbar', background='#0ba889', troughcolor='#e0e8f1', borderwidth=0)
         style.configure('Accent.TButton', background='#225ad6', foreground='white')
         style.configure('Treeview', rowheight=29, font=('Segoe UI', 10))
         style.configure('Treeview.Heading', font=('Segoe UI Semibold', 10), padding=7)
@@ -68,11 +77,16 @@ class Application:
         self.tabs = ttk.Notebook(outer)
         self.tabs.pack(fill='both', expand=True)
         outer = ttk.Frame(self.tabs, padding=8)
+        self.registration_tab = outer
+        self.overview_tab = ttk.Frame(self.tabs, padding=14)
+        self.settings_tab = ttk.Frame(self.tabs, padding=14)
+        self.tabs.add(self.overview_tab, text='Tổng quan')
         self.game_tab = ttk.Frame(self.tabs, padding=12)
         self.tabs.add(outer, text='Lập tài khoản')
         self.tabs.add(self.game_tab, text='Where Winds Meet')
+        self.tabs.add(self.settings_tab, text='Cài đặt')
         self.tabs.bind('<<NotebookTabChanged>>', self.tab_changed)
-        self.prefix = tk.StringVar(value='botgolthan')
+        self.prefix = tk.StringVar(value=self.settings['prefix'])
         config = ttk.LabelFrame(outer, text=' Cấu hình đợt ', padding=12)
         config.pack(fill='x')
         self.start = tk.StringVar(value='165')
@@ -106,7 +120,7 @@ class Application:
         bar = ttk.Frame(outer)
         bar.pack(fill='x', pady=12)
         self.buttons = {}
-        for title, command in [('Bắt đầu', self.begin), ('Tạm dừng', self.pause), ('Tiếp tục', self.resume), ('Dừng', self.pause), ('Đối chiếu', self.reconcile)]:
+        for title, command in [('Bắt đầu', self.begin), ('Tạm dừng', self.pause), ('Tiếp tục', self.resume), ('Dừng', self.stop_run), ('Đối chiếu', self.reconcile)]:
             button = ttk.Button(bar, text=title, command=command, style='Accent.TButton' if title == 'Bắt đầu' else 'TButton')
             button.pack(side='left', padx=(0, 6))
             self.buttons[title] = button
@@ -116,12 +130,12 @@ class Application:
         self.path_label.pack(anchor='w')
         batch_row = ttk.Frame(outer)
         batch_row.pack(fill='x', pady=(5, 0))
-        ttk.Label(batch_row, text='Đợt chưa hoàn tất:').pack(side='left')
+        ttk.Label(batch_row, text='Đợt đăng ký:').pack(side='left')
         self.batch_choice = tk.StringVar()
         self.batch_picker = ttk.Combobox(batch_row, textvariable=self.batch_choice, state='readonly', width=62)
         self.batch_picker.pack(side='left', padx=8)
         self.batch_picker.bind('<<ComboboxSelected>>', self.select_batch)
-        self.auto_game = tk.BooleanVar()
+        self.auto_game = tk.BooleanVar(value=self.settings['auto_game'])
         self.game_check = ttk.Checkbutton(batch_row, text='Mở game khi xong đợt', variable=self.auto_game)
         self.game_check.pack(side='right', padx=6)
         progress_row = ttk.Frame(outer)
@@ -178,7 +192,9 @@ class Application:
         directory = self.directory / '.demo' if demo else self.directory
         self.lock = InstanceLock(directory)
         try:
+            finish_restore(directory)
             self.store = Store(directory, demo=demo)
+            cleanup_restore_stages(directory)
         except Exception:
             self.lock.close()
             raise
@@ -195,7 +211,7 @@ class Application:
 
     def load_password(self):
         try:
-            password = Secrets(self.directory).read('password')
+            password = Secrets(self.store.root).read('password')
             self.password.set(password)
             if password:
                 self.logs.secrets.add(password)
@@ -218,7 +234,7 @@ class Application:
             raise AppError('Hãy nhập mật khẩu dùng chung. Mật khẩu được bảo vệ bằng tài khoản Windows hiện tại.')
         if password:
             self.logs.secrets.add(password)
-            Secrets(self.directory).write('password', password)
+            Secrets(self.store.root).write('password', password)
         self.error_label.configure(text='')
         return password
 
@@ -245,6 +261,11 @@ class Application:
             self.show_error(exc)
 
     def pause(self):
+        self.runner.pause()
+        self.logs.append('THÔNG TIN', 'Sẽ tạm dừng sau khi hoàn tất tài khoản hiện tại.')
+        self.render_logs()
+
+    def stop_run(self):
         self.runner.stop()
         self.logs.append('THÔNG TIN', 'Đã yêu cầu dừng. Đang lưu trạng thái thao tác hiện tại; không bắt đầu tài khoản tiếp theo.')
         self.render_logs()
@@ -309,12 +330,14 @@ class Application:
         if game.game_running():
             report('Where Winds Meet đang chạy.')
             return True
-        launcher = Path(r'E:\WWMclient\wwm\Win32\deploy\launcher.exe')
+        launcher = Path(self.settings['launcher'])
         if not launcher.is_file():
             selected = filedialog.askopenfilename(title='Chọn launcher Where Winds Meet', filetypes=[('Launcher', 'launcher.exe')])
             if not selected:
                 return
             launcher = Path(selected)
+            self.settings['launcher'] = str(launcher)
+            self.save_ui_settings()
         handle = game.launcher_window(launcher)
         if handle:
             game.user.ShowWindow(handle, 9)
@@ -351,107 +374,21 @@ class Application:
     def tab_changed(self, event=None):
         self.copy_status.set('')
         self.clip.cancel()
-        if self.tabs.index('current') != 1 or not self.store:
+        if not self.store or self.shutting_down:
             return
-        for child in self.game_tab.winfo_children():
-            child.destroy()
-        if self.store.demo or self.runner.active.is_set() or self.mode_changing:
-            ttk.Label(self.game_tab, text='Chuyển về chế độ thật và chờ đợt đăng ký dừng để mở game.').pack()
-            return
-        rows = self.store.game_accounts()
-        confirmed = [r['username'] for r in rows if r['confirmed_at']]
-        pending = [r['username'] for r in rows if not r['confirmed_at']]
-        ink, teal, blue = '#162d4b', '#087665', '#245ac6'
-        style = ttk.Style()
-        for key, color, hover in [('Launch', ink, '#274869'), ('Next', blue, '#1746a5')]:
-            style.configure(key+'.TButton', font=('Segoe UI Semibold', 11), padding=(16, 11),
-                            background=color, foreground='white', borderwidth=0)
-            style.map(key+'.TButton', background=[('active', hover)])
-        body = ttk.Frame(self.game_tab, padding=10)
-        body.pack(fill='both', expand=True)
-        bar = ttk.Frame(body)
-        bar.pack(fill='x')
-        ttk.Label(bar, text='Where Winds Meet', foreground=ink, font=('Segoe UI Semibold', 20)).pack(side='left')
-        ttk.Button(bar, text='Mở launcher và bấm Enter Game', style='Launch.TButton',
-                   command=self.launch_game).pack(side='right')
-        ttk.Label(body, textvariable=self.launch_status, foreground=blue).pack(anchor='e')
-        panels = ttk.Frame(body)
-        panels.pack(fill='both', expand=True, pady=(6, 0))
-        panels.columnconfigure(0, weight=2, uniform='panel')
-        panels.columnconfigure(1, weight=3, uniform='panel')
-        panels.rowconfigure(0, weight=1)
-
-        def panel(col, title, count, color, bg):
-            card = tk.Frame(panels, bg='white', highlightthickness=1, highlightbackground='#dbe3ef')
-            card.grid(row=0, column=col, sticky='nsew', padx=(0, 8) if not col else (8, 0))
-            header = tk.Frame(card, bg=bg, padx=20, pady=14)
-            header.pack(fill='x')
-            for text, side, size in [(title, 'left', 12), (count, 'right', 17)]:
-                tk.Label(header, text=text, bg=bg, fg=color, font=('Segoe UI Semibold', size)).pack(side=side)
-            inner = tk.Frame(card, bg='white', padx=20, pady=16)
-            inner.pack(fill='both', expand=True)
-            return inner
-
-        left = panel(0, 'Đã xác nhận WWM', f'{len(confirmed)}/{len(rows)}', teal, '#ddf6ee')
-        right = panel(1, 'Tài khoản còn lại', len(pending), blue, '#e5eeff')
-        if confirmed:
-            items = tk.Listbox(left, font=('Segoe UI', 12), fg=ink, relief='flat', height=5,
-                               highlightthickness=0, selectbackground='#d5f3e9', selectforeground=teal)
-            scroll = ttk.Scrollbar(left, command=items.yview)
-            scroll.pack(side='right', fill='y')
-            items.configure(yscrollcommand=scroll.set)
-            items.pack(fill='both', expand=True)
-            items.insert('end', *reversed(confirmed))
-        else:
-            tk.Label(left, text='Chưa có tài khoản đã xác nhận.', bg='white', fg=ink).pack(anchor='w')
-        if not pending:
-            tk.Label(right, text='Đã xác nhận hết danh sách.' if rows else 'Chưa có tài khoản NetEase.',
-                     bg='white', fg=teal, font=('Segoe UI Semibold', 13)).pack(expand=True)
-            return
-        tk.Label(right, text='Tài khoản đang xử lý', bg='white', fg=ink,
-                 font=('Segoe UI Semibold', 14)).pack(anchor='w', pady=(10, 8))
-        choice = ttk.Combobox(right, state='readonly', font=('Segoe UI', 14), values=pending)
-        choice.pack(fill='x', ipady=6)
-        choice.current(0)
-
-        ttk.Button(right, text='Sao chép tài khoản',
-                   command=lambda: self.clip.copy(choice.get())).pack(fill='x', pady=(10, 0))
-        ttk.Button(right, text='Sao chép mật khẩu',
-                   command=lambda: self.clip.copy(self.password.get(), secret=True)).pack(fill='x', pady=(6, 0))
-        tk.Label(right, textvariable=self.copy_status, bg='white', fg=teal,
-                 font=('Segoe UI', 10), wraplength=365, justify='left').pack(anchor='w', pady=(6, 0))
-
-        def select(*_):
-            self.copy_status.set('')
-            self.clip.cancel()
-            names = [n for n in pending[:4] if n != choice.get()][:3]
-            upcoming.configure(text='Tiếp theo  •  ' + ('  →  '.join(names) or 'Cuối danh sách'))
-
-        def save():
-            name = choice.get()
-            try:
-                self.store.confirm_wwm(name)
-            except Exception as exc:
-                self.show_error(exc)
-                return
-            self.logs.append('THÀNH CÔNG', 'Đã xác nhận WWM.', username=name)
-            self.refresh()
-            self.render_logs()
-            self.tab_changed()
-
-        ttk.Button(right, text='Chuyển tiếp tài khoản tiếp theo', style='Next.TButton',
-                   command=save).pack(fill='x', pady=(12, 10))
-        upcoming = tk.Label(right, bg='white', fg='#496583', font=('Segoe UI', 11),
-                            justify='left', anchor='w')
-        upcoming.pack(fill='x')
-        upcoming.bind('<Configure>', lambda e: upcoming.configure(wraplength=max(100, e.width-6)))
-        choice.bind('<<ComboboxSelected>>', select)
-        select()
+        current = self.tabs.select()
+        if current == str(self.game_tab):
+            self.render_wwm()
+        elif current == str(self.overview_tab):
+            self.render_overview()
+        elif current == str(self.settings_tab):
+            self.render_settings()
 
     def show_error(self, exc, log=True):
         message = str(exc) if isinstance(exc, AppError) else f'Lỗi {type(exc).__name__}. Kiểm tra quyền ghi file hoặc dữ liệu; chương trình đã dừng.'
         message = self.logs.redact(message)
         self.error_label.configure(text=message)
+        self.notify()
         if log:
             self.logs.append('LỖI', message, self.batch)
         self.render_logs()
@@ -459,6 +396,10 @@ class Application:
             messagebox.showerror('Đã dừng — cần xử lý', message, parent=self.root)
 
     def set_busy(self, busy):
+        if busy and self.mini and self.mini.winfo_exists():
+            self.clip.cancel()
+            self.mini.destroy()
+            self.mini = None
         for entry in self.inputs:
             entry.configure(state='disabled' if busy else 'normal')
         self.terms.configure(state='disabled' if busy else 'normal')
@@ -474,7 +415,7 @@ class Application:
         if not self.store:
             return
         rows = self.store.rows(self.batch) if self.batch else []
-        choices = [f'{b["id"]} — {b["first_name"]} → {b["last_name"]}' for b in self.store.unfinished()]
+        choices = [f'{b["id"]} — {b["first_name"]} → {b["last_name"]}' for b in self.store.all_batches()]
         self.batch_picker.configure(values=choices)
         self.batch_choice.set(next((c for c in choices if c.startswith(self.batch + ' ')), ''))
         existing = set(self.table.get_children())
@@ -494,6 +435,9 @@ class Application:
         confirmed = {r['username'] for r in self.store.game_accounts() if r['confirmed_at']}
         game_done = sum(r['username'] in confirmed for r in rows)
         self.progress_label.configure(text=f'NetEase: {done}/{len(rows)}   •   WWM đã xác nhận: {game_done}/{len(rows)}   •   Cần xử lý: {review}   •   Đợt: {self.batch or "—"}')
+
+        if self.tabs.select() == str(self.overview_tab):
+            self.render_overview()
 
     def select_batch(self, _event=None):
         if not self.runner.active.is_set():
@@ -543,7 +487,11 @@ class Application:
             self.show_error(AppError('Không mở được đường dẫn: ' + str(path)))
 
     def change_mode(self):
-        self.tabs.select(0)
+        self.tabs.select(self.registration_tab)
+        self.current_name.set('')
+        if self.mini and self.mini.winfo_exists():
+            self.mini.destroy()
+            self.mini = None
         self.mode_changing = True
         self.set_busy(True)
         self.runner.close()
@@ -563,6 +511,9 @@ class Application:
                 elif kind == 'error':
                     self.show_error(AppError(event[1]), log=False)
                 elif kind == 'batch_complete':
+                    self.notify()
+                    if self.settings['auto_backup']:
+                        self.backup_now(automatic=True)
                     if self.auto_game.get() and not self.mode_changing and not self.shutting_down:
                         self.launch_game()
                 elif kind == 'idle':
@@ -571,7 +522,24 @@ class Application:
                         self.start.set(str(self.store.suggested_start(self.prefix.get())))
                     refresh = True
                 elif kind == 'closed':
+                    root_directory = self.store.root
+                    if self.shutting_down and self.settings['auto_backup']:
+                        self.backup_now(automatic=True)
                     self.store.close()
+                    if self.restore_stage:
+                        try:
+                            apply_restore(root_directory, self.restore_stage)
+                            self.restore_stage = None
+                            if not self.mode.get():
+                                self.settings = preferences(self.directory)
+                                self.root.attributes('-topmost', self.settings['topmost'])
+                                self.prefix.set(self.settings['prefix'])
+                                self.auto_game.set(self.settings['auto_game'])
+                        except Exception as exc:
+                            self.show_error(exc)
+                            self.lock.close()
+                            self.root.destroy()
+                            return
                     self.lock.close()
                     if self.shutting_down:
                         self.root.destroy()
@@ -581,6 +549,9 @@ class Application:
                         self.batch = ''
                         try:
                             self.open_store(self.mode.get())
+                            self.load_password()
+                            self.current_name.set('')
+                            self.tab_changed()
                         except Exception as exc:
                             self.show_error(exc)
                             self.root.destroy()
@@ -596,7 +567,14 @@ class Application:
     def close(self):
         if self.shutting_down:
             return
+        try:
+            self.save_ui_settings()
+        except OSError:
+            self.logs.append('CẢNH BÁO', 'Không lưu được cài đặt cửa sổ.')
         self.shutting_down = True
+        if self.backup_timer:
+            self.root.after_cancel(self.backup_timer)
+            self.backup_timer = None
         self.clip.cancel()
         if self.launch_timer:
             self.root.after_cancel(self.launch_timer)

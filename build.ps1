@@ -19,11 +19,14 @@ if ($LASTEXITCODE -ne 0) { throw 'Cannot install dependencies' }
 if ($LASTEXITCODE -ne 0) { throw 'Cannot install bundled browser' }
 if (-not $SkipTests) {
     $testRoot = Join-Path $PSScriptRoot ('test-output-' + [guid]::NewGuid().ToString('N'))
-    & $pythonExe -m pytest -q -p no:cacheprovider --basetemp $testRoot --tb=short
+    & $pythonExe -m pytest tests -q -p no:cacheprovider --basetemp $testRoot --tb=short
     if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
 }
-& $pythonExe -m PyInstaller --noconfirm --onefile --windowed --name NetEaseAccountCreator --distpath dist\NetEaseAccountCreator --workpath build --specpath build --exclude-module pytest main.py
+$version = (& $pythonExe -c 'from netease_creator import __version__; print(__version__)').Trim()
+& $pythonExe -m PyInstaller --noconfirm --onefile --windowed --name "NetEaseAccountCreator-$version" --distpath dist\NetEaseAccountCreator --workpath build --specpath build --exclude-module pytest main.py
 if ($LASTEXITCODE -ne 0) { throw 'Executable build failed' }
 & $pythonExe tools\package_release.py
 if ($LASTEXITCODE -ne 0) { throw 'Release packaging failed' }
-Write-Output 'Ready: dist\NetEaseAccountCreator\NetEaseAccountCreator.exe'
+& $pythonExe tools\package_patch.py
+if ($LASTEXITCODE -ne 0) { throw 'ZIP packaging failed' }
+Write-Output "Ready: dist\NetEaseAccountCreator\NetEaseAccountCreator-$version.exe"

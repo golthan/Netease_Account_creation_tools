@@ -1,0 +1,26 @@
+# Lịch sử thay đổi
+
+## 0.4.0
+
+- Bốn tab Tổng quan, Lập tài khoản, Where Winds Meet và Cài đặt.
+- Tìm kiếm tên, email, ghi chú và lọc trạng thái WWM.
+- Xác nhận, tạm bỏ qua, gặp lỗi, đưa về chờ và hoàn tác có lịch sử lưu bền vững.
+- Mini Mode sử dụng cùng tài khoản đang chọn với cửa sổ chính.
+- Ghi chú và mật khẩu riêng cho từng tài khoản. Hai nút sao chép luôn độc lập.
+- Sao lưu SQLite, Markdown và kho dữ liệu Windows. Giữ 10 bản gần nhất.
+- Kiểm tra bản sao lưu trước khôi phục, tạo bản sao hiện trạng và tiếp tục khôi phục sau gián đoạn.
+- CSV tương thích Excel, tiến độ WWM, lịch sử đợt và âm thanh tùy chọn.
+- Ghi nhớ launcher, kích thước cửa sổ, tab, tiền tố và tùy chọn hiển thị trên cùng.
+- Tạm dừng sau tài khoản hiện tại. Dừng ngắt tác vụ ở điểm kiểm tra tiếp theo.
+- Tách kho mật khẩu mô phỏng, giới hạn phạm vi pytest và bỏ phụ thuộc vào file spec riêng khi đóng gói.
+- Kiểm thử Windows trên GitHub Actions và phát hành từ tag phiên bản.
+
+## 0.3.6
+
+- Hai nút sao chép riêng cho tên và mật khẩu.
+- Nút mở launcher chỉ mở game.
+
+## Các bản trước 0.3.6
+
+Giữ các gói Windows lịch sử trong Releases với tag `archive-v<phiên bản>`.
+Không có mã nguồn chính xác của các gói này. Các tag archive tham chiếu mốc mã nguồn đầu tiên đã giữ lại.

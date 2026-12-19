@@ -29,3 +29,25 @@ NETEASE_ACCOUNT_AUTOMATION_SPEC.md
 *.dll
 .vscode/
 .idea/
+backups/
+*.bin
+
+# Private information
+NETEASE_ACCOUNT_AUTOMATION_SPEC.md
+*.db
+*.sqlite3
+*.sqlite3-*
+*.log
+.env
+.env.*
+*.key
+
+# Build artifacts
+*.exe
+*.zip
+*.spec
+*.dll
+
+# Development
+.vscode/
+.idea/

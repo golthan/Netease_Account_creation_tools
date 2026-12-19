@@ -11,6 +11,7 @@ class Runner:
         self.store, self.events = store, events
         self.commands = queue.Queue()
         self.interrupt = threading.Event()
+        self.pause_after_current = threading.Event()
         self.closing = threading.Event()
         self.active = threading.Event()
         self.adapter_factory = adapter_factory or (DemoAdapter if store.demo else BrowserAdapter)
@@ -35,7 +36,11 @@ class Runner:
             raise AppError('Chương trình đang xử lý một tác vụ.')
         self.active.set()
         self.interrupt.clear()
+        self.pause_after_current.clear()
         self.commands.put(('run', batch, password, reconcile))
+
+    def pause(self):
+        self.pause_after_current.set()
 
     def stop(self):
         self.interrupt.set()
@@ -72,11 +77,13 @@ class Runner:
                         if reconcile and reconcile != self.current:
                             raise AppError('Cần xử lý tài khoản chưa hoàn tất đầu tiên của đợt trước.')
                         evidence = self.adapter.reconcile(row, password) if reconcile else self.adapter.run(row, password)
+                        if not self.store.demo:
+                            self.store.save_account_password(self.current, password)
                         self.step = 'Ghi accounts.md'
                         # Once creation is verified, always persist before honoring a stop.
                         self.store.complete(self.current, evidence)
                         self.report('THÀNH CÔNG', 'Đã xác nhận và ghi vào accounts.md.', self.current, self.step)
-                        if reconcile:
+                        if reconcile or self.pause_after_current.is_set():
                             break
                     complete = all(r['status'] == 'completed' for r in self.store.rows(self.batch))
                     self.store.set_batch(self.batch, 'completed' if complete else 'stopped')
