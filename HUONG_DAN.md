@@ -1,6 +1,6 @@
-# NetEase Account Creator 0.4.0
+# NetEase Account Creator 0.4.1
 
-Đóng phiên cũ, mở `NetEaseAccountCreator-0.4.0.exe` trong cùng thư mục để giữ tiến độ. Nếu tải ZIP từ GitHub, giải nén toàn bộ gói. Giữ thư mục `browsers` và `.state` cạnh EXE.
+Đóng phiên cũ, mở `NetEaseAccountCreator-0.4.1.exe` trong cùng thư mục để giữ tiến độ. Nếu tải ZIP từ GitHub, giải nén toàn bộ gói. Giữ thư mục `browsers` và `.state` cạnh EXE.
 
 | Tab | Cách sử dụng |
 | --- | --- |

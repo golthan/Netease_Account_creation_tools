@@ -199,7 +199,10 @@ class ManagementUI:
             self.mini_next.configure(text=self.upcoming_text(rows))
 
     def upcoming_text(self, rows):
-        names = [r['username'] for r in rows if r['state']=='pending' and r['username']!=self.current_name.get()][:3]
+        current = self.current_name.get()
+        index = next((i for i, r in enumerate(rows) if r['username'] == current), -1)
+        ordered = rows[index+1:] + rows[:index+1]
+        names = [r['username'] for r in ordered if r['state']=='pending' and r['username']!=current][:3]
         return 'Tiếp theo  •  ' + ('  →  '.join(names) if names else 'Hết tài khoản đang chờ')
 
     def copy_account(self):

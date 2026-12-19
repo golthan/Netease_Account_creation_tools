@@ -10,6 +10,9 @@ from zipfile import ZipFile
 import psutil
 
 from github_releases import GitHub, ROOT
+import sys
+sys.path.insert(0, str(ROOT))
+from netease_creator import __version__
 
 
 def sha(path):
@@ -30,7 +33,7 @@ def main():
     dist, release_dir = (ROOT/'dist').resolve(), (ROOT/'dist/NetEaseAccountCreator').resolve()
     releases = api.request('/releases?per_page=100')
     for version, record in records.items():
-        if tuple(map(int, version.split('.'))) >= (0,4,0):
+        if tuple(map(int, version.split('.'))) >= tuple(map(int, __version__.split('.'))):
             continue
         remote = next((r for r in releases if r['html_url']==record['release']),None)
         if not remote:

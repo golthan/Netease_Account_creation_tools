@@ -1,5 +1,11 @@
 # Lịch sử thay đổi
 
+## 0.4.1
+
+- Dòng Tiếp theo khớp thứ tự chuyển khi chọn tài khoản ở giữa danh sách.
+- Hoàn thiện cấu hình trình duyệt trong kiểm thử GitHub Actions.
+- Công cụ phát hành xử lý annotated tag và chỉ công khai bản mới sau khi tải đủ asset.
+
 ## 0.4.0
 
 - Bốn tab Tổng quan, Lập tài khoản, Where Winds Meet và Cài đặt.

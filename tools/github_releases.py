@@ -68,12 +68,13 @@ class GitHub:
                      'and does not represent the exact source used to build this binary.\n')
         else:
             notes = ROOT / 'CHANGELOG.md'
-            if notes.exists() and version == '0.4.0':
+            if notes.exists() and tuple(map(int, version.split('.'))) >= (0,4,1):
                 body += notes.read_text(encoding='utf8').split('## ', 2)[1] if '## ' in notes.read_text(encoding='utf8') else ''
         return self.request('/releases', 'POST', {'tag_name': tag, 'target_commitish': commit,
                             'name': f'NetEase Account Creator {version}', 'body': body,
-                            'draft': False, 'prerelease': version in ('0.3.4', '0.3.5'),
-                            'make_latest': 'false' if old or version != '0.4.0' else 'true'})
+                            'draft': tuple(map(int,version.split('.'))) >= (0,4,1),
+                            'prerelease': version in ('0.3.4', '0.3.5'),
+                            'make_latest': 'false' if old or tuple(map(int,version.split('.'))) < (0,4,0) else 'true'})
 
     def upload(self, release, path):
         digest = hashlib.file_digest(path.open('rb'), 'sha256').hexdigest()
@@ -140,8 +141,8 @@ def main():
     for path in paths:
         check_archive(path)
         version = re.search(r'(\d+\.\d+\.\d+)\.zip$',path.name)[1]
-        commit = subprocess.check_output(['git','rev-parse','31de718' if tuple(map(int,version.split('.'))) < (0,3,6)
-                                           else ('v0.3.6' if version=='0.3.6' else 'HEAD')],cwd=ROOT,text=True).strip()
+        ref = '31de718' if tuple(map(int,version.split('.'))) < (0,3,6) else ('v0.3.6' if version=='0.3.6' else 'HEAD')
+        commit = subprocess.check_output(['git','rev-parse',ref+'^{commit}'],cwd=ROOT,text=True).strip()
         release = api.release(version,commit)
         checksum = path.with_suffix('.sha256.txt')
         digest = hashlib.file_digest(path.open('rb'),'sha256').hexdigest()
@@ -150,6 +151,9 @@ def main():
         for asset in (path,checksum):
             print('Uploading',asset.name,flush=True)
             records[version]['assets'].append(api.upload(release,asset))
+        if release['draft']:
+            release = api.request('/releases/'+str(release['id']), 'PATCH', {'draft':False,'make_latest':'true'})
+            records[version]['release'] = release['html_url']
         records_path.parent.mkdir(exist_ok=True)
         records_path.write_text(json.dumps(records,indent=2),encoding='utf8')
         print('Verified',release['html_url'],flush=True)

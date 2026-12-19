@@ -132,6 +132,14 @@ def test_preferences_reject_invalid_geometry(tmp_path):
     assert values['tab']==3
 
 
+def test_upcoming_accounts_follow_current_selection():
+    from types import SimpleNamespace
+    from netease_creator.management_ui import ManagementUI
+    app=SimpleNamespace(current_name=SimpleNamespace(get=lambda:'name3'))
+    rows=[{'username':f'name{i}','state':'pending' if i!=4 else 'skipped'} for i in range(1,6)]
+    assert ManagementUI.upcoming_text(app,rows)=='Tiếp theo  •  name5  →  name1  →  name2'
+
+
 def test_pause_finishes_current_and_stop_interrupts(tmp_path):
     import threading
     from netease_creator.runner import Runner
