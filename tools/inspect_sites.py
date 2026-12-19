@@ -35,7 +35,7 @@ with sync_playwright() as p:
     except Exception as exc:
         print('INSPECT ERROR', type(exc).__name__, str(exc)[:500])
     mail = context.new_page()
-    mail.goto('https://temp-mail.io/en', wait_until='domcontentloaded')
+    mail.goto('https://mailtemp.vn/', wait_until='domcontentloaded')
     mail.wait_for_timeout(4000)
     print('MAIL', mail.locator('body').inner_text()[:6000])
     print('MAIL INPUTS', mail.locator('input,button').evaluate_all('(els)=>els.map(e=>({tag:e.tagName,type:e.type,id:e.id,placeholder:e.placeholder,text:e.innerText}))'))

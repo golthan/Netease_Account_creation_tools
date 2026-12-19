@@ -1,5 +1,9 @@
 # Lịch sử thay đổi
 
+## 0.4.2
+
+- Lấy email và đọc mã xác minh qua mailtemp.vn thay cho temp-mail.io (bị chặn tại Việt Nam).
+
 ## 0.4.1
 
 - Dòng Tiếp theo khớp thứ tự chuyển khi chọn tài khoản ở giữa danh sách.

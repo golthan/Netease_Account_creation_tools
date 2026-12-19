@@ -52,14 +52,18 @@ def test_browser_form_mail_verification_and_success(tmp_path):
             elif path == '/api/create':
                 state['creates'].append(json.loads(request.post_data))
                 body = '{}'
-        elif host == 'temp-mail.io':
-            if '/message/' in path:
-                body = '<input id="email" value="fixture@example.invalid"><div data-qa="message-page"><h2 data-qa="message-subject">NetEase Games Account Email Verification</h2><p>NetEase Games</p><p>Your verification code is: *024817*</p></div>'
-            else:
-                body = '<input id="email" value="fixture@example.invalid"><button onclick="location.reload()">refresh</button>'
-                if state['mail_sent']:
-                    body += '<div data-qa="message" onclick="location.href=\'/en/message/one\'"><div data-qa="heading"><div title="NetEase Games &lt;test@neteasegames.com&gt;">NetEase Games</div></div><span data-qa="message-subject">NetEase Games Account Email Verification</span><div class="message__body">Your verification code is: *024817*</div></div>'
-        request_route.fulfill(status=200, body=body, content_type='text/html')
+        elif host == 'mailtemp.vn':
+            body = ('<section class="hero"><div class="address"><span class="local">fixture</span><span class="domain">@example.invalid</span></div></section>'
+                    '<section class="inbox"><button aria-label="Làm mới hộp thư" onclick="location.reload()">refresh</button><div class="list">')
+            if state['mail_sent']:
+                body += ('<div class="item" onclick="document.querySelector(\'.reader\').innerHTML=document.getElementById(\'msg\').innerHTML">'
+                         '<span class="who">NetEase Games</span><span class="when">vừa xong</span><span class="subject">NetEase Games Account Email Verification</span>'
+                         '<span class="code-cell">024817</span></div>')
+            body += ('</div></section><section class="reader"></section>'
+                     '<template id="msg"><header class="reader-head"><h2>NetEase Games Account Email Verification</h2>'
+                     '<div class="meta"><span><b>NetEase Games</b> &lt;test@neteasegames.com&gt;</span></div></header>'
+                     '<div class="reader-body"><pre>Your verification code is: *024817*</pre></div></template>')
+        request_route.fulfill(status=200, body=body, content_type='text/html; charset=utf-8')
 
     class FixtureAdapter(BrowserAdapter):
         def create_context(self, state=None):
