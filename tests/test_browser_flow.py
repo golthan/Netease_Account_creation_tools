@@ -2,8 +2,11 @@
 import json
 from urllib.parse import urlparse
 
+import pytest
+
+from netease_creator import browser
 from netease_creator.browser import BrowserAdapter
-from netease_creator.core import Store
+from netease_creator.core import Store, UserAction
 
 
 HOME = '<img alt="nt_passport" onclick="window.open(\'https://passport.mpsdk.easebar.com/account/login\')" src="data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'30\' height=\'30\'%3E%3C/svg%3E">'
@@ -32,8 +35,8 @@ async function finish() {
 '''
 
 
-def test_browser_form_mail_verification_and_success(tmp_path):
-    state = {'mail_sent': False, 'creates': []}
+def make_adapter(tmp_path, dead=0):
+    state = {'mail_sent': False, 'creates': [], 'mailboxes': 0}
     def route(request_route):
         request = request_route.request
         host = urlparse(request.url).hostname
@@ -53,9 +56,10 @@ def test_browser_form_mail_verification_and_success(tmp_path):
                 state['creates'].append(json.loads(request.post_data))
                 body = '{}'
         elif host == 'mailtemp.vn':
-            body = ('<section class="hero"><div class="address"><span class="local">fixture</span><span class="domain">@example.invalid</span></div></section>'
+            box = f'fixture{state["mailboxes"]}'
+            body = (f'<section class="hero"><div class="address"><span class="local">{box}</span><span class="domain">@example.invalid</span></div></section>'
                     '<section class="inbox"><button aria-label="Làm mới hộp thư" onclick="location.reload()">refresh</button><div class="list">')
-            if state['mail_sent']:
+            if state['mail_sent'] and state['mailboxes'] > dead:
                 body += ('<div class="item" onclick="document.querySelector(\'.reader\').innerHTML=document.getElementById(\'msg\').innerHTML">'
                          '<span class="who">NetEase Games</span><span class="when">vừa xong</span><span class="subject">NetEase Games Account Email Verification</span>'
                          '<span class="code-cell">024817</span></div>')
@@ -68,20 +72,71 @@ def test_browser_form_mail_verification_and_success(tmp_path):
     class FixtureAdapter(BrowserAdapter):
         def create_context(self, state=None):
             super().create_context(state)
+            mail['mailboxes'] += 1
+            mail['mail_sent'] = False
             self.context.route('**/*', route)
 
+    mail = state
     store = Store(tmp_path)
     batch = store.reserve(165, 1)
-    adapter = FixtureAdapter(tmp_path, store, lambda: None, lambda *args: None, headless=True)
+    return FixtureAdapter(tmp_path, store, lambda: None, lambda *args: None, headless=True), store, batch, state
+
+
+def test_browser_form_mail_verification_and_success(tmp_path):
+    adapter, store, batch, state = make_adapter(tmp_path)
     try:
         evidence = adapter.run(store.rows(batch)[0], 'test-only-password')
         store.complete('botgolthan165', evidence)
-        assert state['creates'] == [{'name': 'botgolthan165', 'code': '024817', 'email': 'fixture@example.invalid'}]
+        assert state['creates'] == [{'name': 'botgolthan165', 'code': '024817', 'email': 'fixture1@example.invalid'}]
         # A resume after successful submit must not submit again.
         assert adapter.run(store.rows(batch)[0], 'test-only-password')
         assert len(state['creates']) == 1
         assert store.rows(batch)[0]['status'] == 'completed'
         assert 'test-only-password' not in store.path.read_text(encoding='utf-8')
+    finally:
+        adapter.close()
+        store.close()
+
+
+def test_dead_mailbox_is_replaced_for_the_same_username(tmp_path, monkeypatch):
+    monkeypatch.setattr(browser, 'MAIL_WAIT', 1)
+    adapter, store, batch, state = make_adapter(tmp_path, dead=1)
+    try:
+        # The fixture only shows new mail after the page refreshes, so reload it on every poll.
+        original = adapter.mailbox_address
+        def reload_then_read():
+            if adapter.stage == 'waiting_code':
+                adapter.mail.reload()
+            return original()
+        adapter.mailbox_address = reload_then_read
+        assert adapter.run(store.rows(batch)[0], 'test-only-password')
+        assert state['creates'] == [{'name': 'botgolthan165', 'code': '024817', 'email': 'fixture2@example.invalid'}]
+        assert store.rows(batch)[0]['email'] == 'fixture2@example.invalid'
+    finally:
+        adapter.close()
+        store.close()
+
+
+def test_mailbox_attempts_are_limited_and_resume_after_restart_uses_a_new_one(tmp_path, monkeypatch):
+    monkeypatch.setattr(browser, 'MAIL_WAIT', 1)
+    adapter, store, batch, state = make_adapter(tmp_path, dead=99)
+    try:
+        with pytest.raises(UserAction, match='Đã thử 3 hộp thư'):
+            adapter.run(store.rows(batch)[0], 'test-only-password')
+        assert state['mailboxes'] == 4 and not state['creates']
+        adapter.close()
+        store.record_error('botgolthan165', 'Email', 'x', 'needs_user')
+        with pytest.raises(UserAction):
+            adapter.run(store.rows(batch)[0], 'test-only-password')
+        assert store.rows(batch)[0]['email'] == 'fixture7@example.invalid'
+        # Once the final submission is recorded, never hand out another mailbox.
+        adapter.close()
+        store.update('botgolthan165', submitted=1)
+        used = state['mailboxes']
+        with pytest.raises(UserAction, match='không tự gửi lại'):
+            adapter.run(store.rows(batch)[0], 'test-only-password')
+        assert state['mailboxes'] == used + 1 and not state['creates']
+        assert store.rows(batch)[0]['email'] == 'fixture7@example.invalid'
     finally:
         adapter.close()
         store.close()

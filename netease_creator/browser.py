@@ -14,6 +14,12 @@ from .core import AppError, UserAction, Secrets, app_directory
 
 ACCOUNT_URL = 'https://account.wherewindsmeetgame.com/page/account-management/wherewindsmeet/home'
 MAIL_URL = 'https://mailtemp.vn/'
+MAIL_WAIT = 180
+MAX_MAILBOXES = 3
+
+
+class MailboxError(UserAction):
+    """The mailbox is unusable before final submission, so another one may be tried."""
 
 
 def extract_code(text):
@@ -84,12 +90,15 @@ class BrowserAdapter:
                 if text:
                     # Deliberately expose categories, not a raw server message.
                     if re.search(r'already|exist|taken|not available', text, re.I):
+                        # The username is only typed after the code arrives, so here it can only be the email.
+                        if self.stage in ('form_ready', 'email_submitted'):
+                            raise MailboxError('NetEase không chấp nhận email hiện tại.')
                         raise UserAction('Email hoặc username đã được sử dụng / không khả dụng. Đã dừng cả đợt.')
                     if re.search(r'code|verification', text, re.I):
                         raise UserAction('Dịch vụ báo lỗi xác minh. Hãy xem thông báo trong trình duyệt; không tự gửi lại mã.')
                     raise UserAction('Biểu mẫu đang báo lỗi. Hãy kiểm tra thông báo trong trình duyệt rồi xử lý trước khi tiếp tục.')
 
-    def wait_for(self, condition, seconds, message):
+    def wait_for(self, condition, seconds, message, error=UserAction):
         deadline = time.monotonic() + seconds
         while True:
             self.check()
@@ -97,7 +106,7 @@ class BrowserAdapter:
             if result:
                 return result
             if time.monotonic() >= deadline:
-                raise UserAction(message)
+                raise error(message)
             target = self.page or self.mail
             if target and not target.is_closed():
                 target.wait_for_timeout(200)
@@ -168,14 +177,35 @@ class BrowserAdapter:
                 raise AppError('Chưa xác nhận được ô điều khoản bắt buộc trên form.')
         self.check()
 
+    def reset_mailbox(self):
+        self.create_context()
+        self.stage = 'new'
+        self.region_ok = False
+        self.baseline = set()
+
     def run(self, row, password):
+        for attempt in range(1, MAX_MAILBOXES + 1):
+            try:
+                return self.register(row, password)
+            except MailboxError as exc:
+                # Leave a clean state even on the last attempt, so a resume starts with a new mailbox.
+                self.reset_mailbox()
+                if attempt == MAX_MAILBOXES:
+                    raise UserAction(f'{exc} Đã thử {MAX_MAILBOXES} hộp thư nên dừng cả đợt. Chọn Tiếp tục để thử với mail mới.') from None
+                self.report('CẢNH BÁO', f'{exc} Bỏ mail này, lấy mail mới (lần {attempt + 1}/{MAX_MAILBOXES}).', row['username'], 'Đổi mail')
+
+    def register(self, row, password):
         self.start()
         name = row['username']
-        if self.name != name or not self.context or (self.page and self.page.is_closed()):
+        mail_closed = self.mail and self.mail.is_closed() and not row['submitted']
+        if self.name != name or not self.context or (self.page and self.page.is_closed()) or mail_closed:
             self.name = name
             self.network_error = None
             session = self.secret_store.read('session_' + name)
-            if row['status'] != 'planned' and session:
+            if not row['submitted']:
+                # Nothing was registered and a reloaded form has lost its code field: start over with a new mailbox.
+                self.reset_mailbox()
+            elif session:
                 saved = json.loads(session)
                 self.create_context(saved['state'])
                 self.stage, self.region_ok = saved['stage'], saved['region_ok']
@@ -185,16 +215,10 @@ class BrowserAdapter:
                 self.page = self.context.new_page()
                 if saved['page_url']:
                     self.page.goto(saved['page_url'], wait_until='domcontentloaded')
-                if row['submitted']:
-                    # A page reload cannot safely recreate the React success state.
-                    raise UserAction('Phiên trước đã gửi yêu cầu đăng ký. Đã mở lại phiên để kiểm tra; không tự gửi lại. Dùng Đối chiếu tài khoản để xác minh bằng đăng nhập.')
-            elif row['status'] != 'planned' and row['email']:
-                raise UserAction('Không có phiên trình duyệt để khôi phục tài khoản này. Cần đối chiếu; không cấp email mới hoặc đăng ký lại.')
+                # A page reload cannot safely recreate the React success state.
+                raise UserAction('Phiên trước đã gửi yêu cầu đăng ký. Đã mở lại phiên để kiểm tra; không tự gửi lại. Dùng Đối chiếu tài khoản để xác minh bằng đăng nhập.')
             else:
-                self.create_context()
-                self.stage = 'new'
-                self.region_ok = False
-                self.baseline = set()
+                raise UserAction('Không có phiên trình duyệt để khôi phục tài khoản này. Cần đối chiếu; không cấp email mới hoặc đăng ký lại.')
         else:
             # Explicit user resume permits observing the service again, never replaying a submit.
             self.network_error = None
@@ -206,7 +230,7 @@ class BrowserAdapter:
             def read_email():
                 value = self.mailbox_address()
                 return value if re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+', value) else None
-            email = self.wait_for(read_email, 40, 'Không lấy được địa chỉ email. Hãy kiểm tra mailtemp.vn trong trình duyệt.')
+            email = self.wait_for(read_email, 40, 'Không lấy được địa chỉ email. Hãy kiểm tra mailtemp.vn trong trình duyệt.', MailboxError)
             if any(r['email'] == email and r['username'] != name for r in self.store.rows()):
                 raise AppError('mailtemp.vn trả về email đã được sử dụng trong danh sách. Đã dừng.')
             self.baseline = {self.message_key(item) for item in self.mail.locator('.inbox .list .item').all()}
@@ -233,7 +257,7 @@ class BrowserAdapter:
 
         if self.stage == 'email_submitted':
             self.wait_for(lambda: self.page.locator('input[name="code"]').is_visible(), 30, 'Chưa xác nhận được yêu cầu mã. Kiểm tra trình duyệt; chương trình không tự gửi lại.')
-            self.advance('waiting_code', 'waiting_email', 'Đang chờ thư xác minh (tối đa 180 giây).')
+            self.advance('waiting_code', 'waiting_email', f'Đang chờ thư xác minh (tối đa {MAIL_WAIT} giây).')
 
         if self.stage == 'waiting_code':
             code = self.read_verification(email)
@@ -273,13 +297,13 @@ class BrowserAdapter:
         return hashlib.sha256('\n'.join(parts).encode()).hexdigest()
 
     def read_verification(self, email):
-        deadline = time.monotonic() + 180
+        deadline = time.monotonic() + MAIL_WAIT
         next_refresh = time.monotonic() + 5
         while time.monotonic() < deadline:
             self.check()
             current = self.mailbox_address()
             if current and current != email.lower():
-                raise UserAction('Hộp thư hiện tại không khớp email đăng ký. Đã dừng để tránh lấy nhầm mã.')
+                raise MailboxError('Hộp thư hiện tại không khớp email đăng ký.')
             candidates = [item for item in self.mail.locator('.inbox .list .item').all()
                           if self.message_key(item) not in self.baseline
                           and item.locator('.subject').inner_text().strip() == 'NetEase Games Account Email Verification']
@@ -313,7 +337,7 @@ class BrowserAdapter:
                     refresh.click()
                 next_refresh = time.monotonic() + 5
             self.mail.wait_for_timeout(200)
-        raise UserAction('Hết thời gian chờ thư (180 giây). Đã dừng cả đợt; không tự gửi lại mã.')
+        raise MailboxError(f'Hết thời gian chờ thư ({MAIL_WAIT} giây).')
 
     def reconcile(self, row, password):
         """Verify the existing success screen, never register again."""

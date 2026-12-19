@@ -1,5 +1,10 @@
 # Lịch sử thay đổi
 
+## 0.4.3
+
+- Tự đổi mail mới cho cùng username khi mail không nhận được thư hoặc bị NetEase từ chối, tối đa 3 mail mỗi lần chạy. Không đổi mail sau khi đã gửi đăng ký.
+- Tiếp tục tài khoản bị dở khi trình duyệt đã đóng sẽ lấy mail mới thay vì chờ mail cũ.
+
 ## 0.4.2
 
 - Lấy email và đọc mã xác minh qua mailtemp.vn thay cho temp-mail.io (bị chặn tại Việt Nam).
