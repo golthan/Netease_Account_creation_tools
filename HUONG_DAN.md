@@ -1,6 +1,6 @@
-# NetEase Account Creator 0.4.3
+# NetEase Account Creator 0.4.4
 
-Đóng phiên cũ, mở `NetEaseAccountCreator-0.4.3.exe` trong cùng thư mục để giữ tiến độ. Nếu tải ZIP từ GitHub, giải nén toàn bộ gói. Giữ thư mục `browsers` và `.state` cạnh EXE.
+Đóng phiên cũ, mở `NetEaseAccountCreator-0.4.4.exe` trong cùng thư mục để giữ tiến độ. Nếu tải ZIP từ GitHub, giải nén toàn bộ gói. Giữ thư mục `browsers` và `.state` cạnh EXE.
 
 | Tab | Cách sử dụng |
 | --- | --- |
@@ -27,6 +27,8 @@ Sau khi tự đăng nhập và kiểm tra nhân vật, bấm **Chuyển tiếp t
 Có thể tìm lại tài khoản tạm bỏ qua hoặc gặp lỗi bằng bộ lọc, rồi đưa về chờ. Dòng Tiếp theo hiển thị tối đa ba tên đang chờ.
 
 Khi mail không nhận được thư xác minh sau 180 giây, chương trình bỏ mail đó và lấy mail mới cho cùng username, tối đa 3 mail rồi mới dừng đợt. Muốn đổi ngay, bấm **Địa chỉ mới** trên trang mailtemp.vn trong lúc chờ thư. Sau khi đã gửi đăng ký, chương trình không tự đổi mail.
+
+Nếu trang NetEase không tải được trước khi điền form, chương trình tự mở lại bằng tab mới, tối đa 4 lần rồi mới dừng đợt.
 
 **Tạm dừng** chờ xử lý xong tài khoản đăng ký hiện tại rồi dừng. **Dừng** yêu cầu ngắt tại điểm kiểm tra tiếp theo, có thể cần đối chiếu nếu đã gửi đăng ký. Cả hai đều cần bạn bấm Tiếp tục để chạy lại.
 

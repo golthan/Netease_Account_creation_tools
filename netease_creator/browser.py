@@ -16,6 +16,7 @@ ACCOUNT_URL = 'https://account.wherewindsmeetgame.com/page/account-management/wh
 MAIL_URL = 'https://mailtemp.vn/'
 MAIL_WAIT = 180
 MAX_MAILBOXES = 3
+MAX_PAGE_OPENS = 4
 
 
 class MailboxError(UserAction):
@@ -177,6 +178,33 @@ class BrowserAdapter:
                 raise AppError('Chưa xác nhận được ô điều khoản bắt buộc trên form.')
         self.check()
 
+    def open_registration(self):
+        """Open the NetEase form; nothing has been sent yet, so a failed page load is safe to repeat."""
+        from playwright.sync_api import Error as BrowserError, TimeoutError as BrowserTimeout
+        for attempt in range(1, MAX_PAGE_OPENS + 1):
+            self.check()
+            try:
+                self.page = self.context.new_page()
+                self.page.goto(ACCOUNT_URL, wait_until='domcontentloaded')
+                with self.context.expect_page(timeout=15000) as popup:
+                    self.page.get_by_alt_text('nt_passport', exact=True).click()
+                self.page = popup.value
+                self.page.wait_for_load_state('domcontentloaded')
+                self.check()
+                self.page.get_by_text('Register', exact=True).click()
+                self.wait_for(lambda: self.page.locator('input[name="email"]').is_visible(), 20, 'Form did not load', BrowserTimeout)
+                return
+            except BrowserError:
+                self.page = None
+                for tab in self.context.pages:
+                    if tab != self.mail:
+                        tab.close()
+            if attempt < MAX_PAGE_OPENS:
+                self.report('CẢNH BÁO', f'Trang NetEase không tải được. Mở lại tab mới (lần {attempt + 1}/{MAX_PAGE_OPENS}).', self.name, 'Mở lại trang')
+                pause = time.monotonic() + 2 * attempt
+                self.wait_for(lambda: time.monotonic() >= pause, 60, '')
+        raise UserAction(f'Đã mở trang NetEase {MAX_PAGE_OPENS} lần nhưng không tải được form đăng ký. Kiểm tra mạng rồi chọn Tiếp tục.')
+
     def reset_mailbox(self):
         self.create_context()
         self.stage = 'new'
@@ -238,16 +266,7 @@ class BrowserAdapter:
 
         email = next(r for r in self.store.rows(row['batch_id']) if r['username'] == name)['email']
         if self.stage == 'email_ready':
-            self.check()
-            self.page = self.context.new_page()
-            self.page.goto(ACCOUNT_URL, wait_until='domcontentloaded')
-            with self.context.expect_page(timeout=15000) as popup:
-                self.page.get_by_alt_text('nt_passport', exact=True).click()
-            self.page = popup.value
-            self.page.wait_for_load_state('domcontentloaded')
-            self.check()
-            self.page.get_by_text('Register', exact=True).click()
-            self.wait_for(lambda: self.page.locator('input[name="email"]').is_visible(), 20, 'Không tìm thấy form đăng ký NetEase.')
+            self.open_registration()
             self.advance('form_ready', 'registering', 'Đã mở form đăng ký.')
 
         if self.stage == 'form_ready':

@@ -35,15 +35,16 @@ async function finish() {
 '''
 
 
-def make_adapter(tmp_path, dead=0):
-    state = {'mail_sent': False, 'creates': [], 'mailboxes': 0}
+def make_adapter(tmp_path, dead=0, broken_homes=0):
+    state = {'mail_sent': False, 'creates': [], 'mailboxes': 0, 'homes': 0}
     def route(request_route):
         request = request_route.request
         host = urlparse(request.url).hostname
         path = urlparse(request.url).path
         body = ''
         if host == 'account.wherewindsmeetgame.com':
-            body = HOME
+            state['homes'] += 1
+            body = HOME if state['homes'] > broken_homes else 'An unknown error occurred.'
         elif host == 'passport.mpsdk.easebar.com':
             if path.endswith('/login'):
                 body = LOGIN
@@ -74,6 +75,8 @@ def make_adapter(tmp_path, dead=0):
             super().create_context(state)
             mail['mailboxes'] += 1
             mail['mail_sent'] = False
+            if broken_homes:
+                self.context.set_default_timeout(1500)
             self.context.route('**/*', route)
 
     mail = state
@@ -137,6 +140,24 @@ def test_mailbox_attempts_are_limited_and_resume_after_restart_uses_a_new_one(tm
             adapter.run(store.rows(batch)[0], 'test-only-password')
         assert state['mailboxes'] == used + 1 and not state['creates']
         assert store.rows(batch)[0]['email'] == 'fixture7@example.invalid'
+    finally:
+        adapter.close()
+        store.close()
+
+
+@pytest.mark.parametrize('broken_homes', [2, 99])
+def test_failed_netease_page_is_reopened_with_the_same_mailbox(tmp_path, broken_homes):
+    adapter, store, batch, state = make_adapter(tmp_path, broken_homes=broken_homes)
+    try:
+        if broken_homes == 2:
+            assert adapter.run(store.rows(batch)[0], 'test-only-password')
+            assert state['homes'] == 3 and len(state['creates']) == 1
+        else:
+            with pytest.raises(UserAction, match='Kiểm tra mạng'):
+                adapter.run(store.rows(batch)[0], 'test-only-password')
+            assert state['homes'] == browser.MAX_PAGE_OPENS and not state['creates']
+            assert adapter.context.pages == [adapter.mail]
+        assert state['mailboxes'] == 1
     finally:
         adapter.close()
         store.close()

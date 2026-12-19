@@ -1,5 +1,9 @@
 # Lịch sử thay đổi
 
+## 0.4.4
+
+- Tự mở lại trang NetEase bằng tab mới khi trang lỗi hoặc quá thời gian chờ do mạng, tối đa 4 lần mở, giữ nguyên mail đang dùng.
+
 ## 0.4.3
 
 - Tự đổi mail mới cho cùng username khi mail không nhận được thư hoặc bị NetEase từ chối, tối đa 3 mail mỗi lần chạy. Không đổi mail sau khi đã gửi đăng ký.
