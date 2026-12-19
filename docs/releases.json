@@ -1,0 +1,266 @@
+[
+  {
+    "version": "0.1.1",
+    "tag": "archive-v0.1.1",
+    "release": "https://github.com/golthan/Netease_Account_creation_tools/releases/tag/archive-v0.1.1",
+    "exact_source_retained": false,
+    "assets": [
+      {
+        "name": "NetEaseAccountCreator-Windows-0.1.1.zip",
+        "sha256": "86e9fa4ed7d4b1b2cb4ddb0b49e3da245d6ec5ce15e8f52cce8f318100a449aa",
+        "size": 266656611,
+        "url": "https://github.com/golthan/Netease_Account_creation_tools/releases/download/archive-v0.1.1/NetEaseAccountCreator-Windows-0.1.1.zip",
+        "asset_id": 905188202
+      },
+      {
+        "name": "NetEaseAccountCreator-Windows-0.1.1.sha256.txt",
+        "sha256": "d5245184c2d700cda8866b2a3ec37fa970dc366656be3615b9c47b9235754c3d",
+        "size": 107,
+        "url": "https://github.com/golthan/Netease_Account_creation_tools/releases/download/archive-v0.1.1/NetEaseAccountCreator-Windows-0.1.1.sha256.txt",
+        "asset_id": 905201535
+      }
+    ]
+  },
+  {
+    "version": "0.2.0",
+    "tag": "archive-v0.2.0",
+    "release": "https://github.com/golthan/Netease_Account_creation_tools/releases/tag/archive-v0.2.0",
+    "exact_source_retained": false,
+    "assets": [
+      {
+        "name": "NetEaseAccountCreator-Windows-0.2.0.zip",
+        "sha256": "81e15572f029d5704301dc52f5d47ddc0abcbe05b514d6accbd904f8e55144d2",
+        "size": 266681142,
+        "url": "https://github.com/golthan/Netease_Account_creation_tools/releases/download/archive-v0.2.0/NetEaseAccountCreator-Windows-0.2.0.zip",
+        "asset_id": 905201693
+      },
+      {
+        "name": "NetEaseAccountCreator-Windows-0.2.0.sha256.txt",
+        "sha256": "9f5b91e8def4796329615ceaf7a17c1308a7396808b6afbf291dd89e746c7a1c",
+        "size": 107,
+        "url": "https://github.com/golthan/Netease_Account_creation_tools/releases/download/archive-v0.2.0/NetEaseAccountCreator-Windows-0.2.0.sha256.txt",
+        "asset_id": 905216543
+      }
+    ]
+  },
+  {
+    "version": "0.2.1",
+    "tag": "archive-v0.2.1",
+    "release": "https://github.com/golthan/Netease_Account_creation_tools/releases/tag/archive-v0.2.1",
+    "exact_source_retained": false,
+    "assets": [
+      {
+        "name": "NetEaseAccountCreator-Windows-0.2.1.zip",
+        "sha256": "f5c9070957dd430e64a0aa3dc0d2a75336a0b30b66864c368f9647cafc03cedc",
+        "size": 266682124,
+        "url": "https://github.com/golthan/Netease_Account_creation_tools/releases/download/archive-v0.2.1/NetEaseAccountCreator-Windows-0.2.1.zip",
+        "asset_id": 905211082
+      },
+      {
+        "name": "NetEaseAccountCreator-Windows-0.2.1.sha256.txt",
+        "sha256": "9570a1b67b39b1d6f08dfa4daf29fa14bcfdd6e678631c921b51bcf85eb98042",
+        "size": 107,
+        "url": "https://github.com/golthan/Netease_Account_creation_tools/releases/download/archive-v0.2.1/NetEaseAccountCreator-Windows-0.2.1.sha256.txt",
+        "asset_id": 905283517
+      }
+    ]
+  },
+  {
+    "version": "0.3.0",
+    "tag": "archive-v0.3.0",
+    "release": "https://github.com/golthan/Netease_Account_creation_tools/releases/tag/archive-v0.3.0",
+    "exact_source_retained": false,
+    "assets": [
+      {
+        "name": "NetEaseAccountCreator-Windows-0.3.0.zip",
+        "sha256": "ecf34286571fd4f3c3eadcd1f0dd428a652c2cb0b4d7f88eb0384c29d0c4b76b",
+        "size": 266684563,
+        "url": "https://github.com/golthan/Netease_Account_creation_tools/releases/download/archive-v0.3.0/NetEaseAccountCreator-Windows-0.3.0.zip",
+        "asset_id": 905211054
+      },
+      {
+        "name": "NetEaseAccountCreator-Windows-0.3.0.sha256.txt",
+        "sha256": "9b0fb30463dcfc5caa213924b2537e10d2596c6f7a5871295270ff07197d9d03",
+        "size": 107,
+        "url": "https://github.com/golthan/Netease_Account_creation_tools/releases/download/archive-v0.3.0/NetEaseAccountCreator-Windows-0.3.0.sha256.txt",
+        "asset_id": 905226592
+      }
+    ]
+  },
+  {
+    "version": "0.3.1",
+    "tag": "archive-v0.3.1",
+    "release": "https://github.com/golthan/Netease_Account_creation_tools/releases/tag/archive-v0.3.1",
+    "exact_source_retained": false,
+    "assets": [
+      {
+        "name": "NetEaseAccountCreator-Windows-0.3.1.zip",
+        "sha256": "31cf63bcbd8af52a907e39f101480c05a1dd69a9e39e540f9038c2ca0a267e3b",
+        "size": 266685441,
+        "url": "https://github.com/golthan/Netease_Account_creation_tools/releases/download/archive-v0.3.1/NetEaseAccountCreator-Windows-0.3.1.zip",
+        "asset_id": 905211103
+      },
+      {
+        "name": "NetEaseAccountCreator-Windows-0.3.1.sha256.txt",
+        "sha256": "1d87e3b33487808d02884d2ce4386819f344061d5e06f769aa2d046e9ff9f548",
+        "size": 107,
+        "url": "https://github.com/golthan/Netease_Account_creation_tools/releases/download/archive-v0.3.1/NetEaseAccountCreator-Windows-0.3.1.sha256.txt",
+        "asset_id": 905227035
+      }
+    ]
+  },
+  {
+    "version": "0.3.2",
+    "tag": "archive-v0.3.2",
+    "release": "https://github.com/golthan/Netease_Account_creation_tools/releases/tag/archive-v0.3.2",
+    "exact_source_retained": false,
+    "assets": [
+      {
+        "name": "NetEaseAccountCreator-Windows-0.3.2.zip",
+        "sha256": "e54d88a49daac761d4da8bfe58b9e7dd1d3ea65df81c711a689e775ea3d3f6a3",
+        "size": 273146070,
+        "url": "https://github.com/golthan/Netease_Account_creation_tools/releases/download/archive-v0.3.2/NetEaseAccountCreator-Windows-0.3.2.zip",
+        "asset_id": 905226855
+      },
+      {
+        "name": "NetEaseAccountCreator-Windows-0.3.2.sha256.txt",
+        "sha256": "ca7000e726e353e5d970cbab28c5196c38fccd063d67e28912a3c0d1655df27b",
+        "size": 107,
+        "url": "https://github.com/golthan/Netease_Account_creation_tools/releases/download/archive-v0.3.2/NetEaseAccountCreator-Windows-0.3.2.sha256.txt",
+        "asset_id": 905240910
+      }
+    ]
+  },
+  {
+    "version": "0.3.3",
+    "tag": "archive-v0.3.3",
+    "release": "https://github.com/golthan/Netease_Account_creation_tools/releases/tag/archive-v0.3.3",
+    "exact_source_retained": false,
+    "assets": [
+      {
+        "name": "NetEaseAccountCreator-Windows-0.3.3.zip",
+        "sha256": "455cb3e81679068c34eb456e10b0b374209fc5e2d8168a6083172b673bc6f6cb",
+        "size": 273146653,
+        "url": "https://github.com/golthan/Netease_Account_creation_tools/releases/download/archive-v0.3.3/NetEaseAccountCreator-Windows-0.3.3.zip",
+        "asset_id": 905227329
+      },
+      {
+        "name": "NetEaseAccountCreator-Windows-0.3.3.sha256.txt",
+        "sha256": "067dce26a78883680fee1463b763f4554a82fce6976be70702f56fca5fbd0d36",
+        "size": 107,
+        "url": "https://github.com/golthan/Netease_Account_creation_tools/releases/download/archive-v0.3.3/NetEaseAccountCreator-Windows-0.3.3.sha256.txt",
+        "asset_id": 905239143
+      }
+    ]
+  },
+  {
+    "version": "0.3.4",
+    "tag": "archive-v0.3.4",
+    "release": "https://github.com/golthan/Netease_Account_creation_tools/releases/tag/archive-v0.3.4",
+    "exact_source_retained": false,
+    "assets": [
+      {
+        "name": "NetEaseAccountCreator-Windows-0.3.4.zip",
+        "sha256": "546211cb53e7e5852d177946c996ebba0a799b9c7d114fb04e51c0e5086e3f66",
+        "size": 273148708,
+        "url": "https://github.com/golthan/Netease_Account_creation_tools/releases/download/archive-v0.3.4/NetEaseAccountCreator-Windows-0.3.4.zip",
+        "asset_id": 905239421
+      },
+      {
+        "name": "NetEaseAccountCreator-Windows-0.3.4.sha256.txt",
+        "sha256": "cc7d2b2e51af3cc77db1ff322d7bc46289313a2491a985d257e75f1c4ad3fbf2",
+        "size": 107,
+        "url": "https://github.com/golthan/Netease_Account_creation_tools/releases/download/archive-v0.3.4/NetEaseAccountCreator-Windows-0.3.4.sha256.txt",
+        "asset_id": 905252103
+      }
+    ]
+  },
+  {
+    "version": "0.3.5",
+    "tag": "archive-v0.3.5",
+    "release": "https://github.com/golthan/Netease_Account_creation_tools/releases/tag/archive-v0.3.5",
+    "exact_source_retained": false,
+    "assets": [
+      {
+        "name": "NetEaseAccountCreator-Windows-0.3.5.zip",
+        "sha256": "a8d06354955b3ba18d95815ff471128123ccd8dc0b8fc4c9ecd1d6a7415900cd",
+        "size": 273147213,
+        "url": "https://github.com/golthan/Netease_Account_creation_tools/releases/download/archive-v0.3.5/NetEaseAccountCreator-Windows-0.3.5.zip",
+        "asset_id": 905241155
+      },
+      {
+        "name": "NetEaseAccountCreator-Windows-0.3.5.sha256.txt",
+        "sha256": "b86944b36674fa5fd96dba6c50774020ff67a0d93d343511f21aa75d868b0d3d",
+        "size": 107,
+        "url": "https://github.com/golthan/Netease_Account_creation_tools/releases/download/archive-v0.3.5/NetEaseAccountCreator-Windows-0.3.5.sha256.txt",
+        "asset_id": 905255170
+      }
+    ]
+  },
+  {
+    "version": "0.3.6",
+    "tag": "v0.3.6",
+    "release": "https://github.com/golthan/Netease_Account_creation_tools/releases/tag/v0.3.6",
+    "exact_source_retained": true,
+    "assets": [
+      {
+        "name": "NetEaseAccountCreator-Windows-0.3.6.zip",
+        "sha256": "41ce853844a21250d47a2222cc9722b7471bb60f48f856ec27cb91acf288a33f",
+        "size": 273146565,
+        "url": "https://github.com/golthan/Netease_Account_creation_tools/releases/download/v0.3.6/NetEaseAccountCreator-Windows-0.3.6.zip",
+        "asset_id": 905300232
+      },
+      {
+        "name": "NetEaseAccountCreator-Windows-0.3.6.sha256.txt",
+        "sha256": "25d26a22cb2d53537e1adcf778bbabb8d6ff1e3074e51757675962703563835e",
+        "size": 107,
+        "url": "https://github.com/golthan/Netease_Account_creation_tools/releases/download/v0.3.6/NetEaseAccountCreator-Windows-0.3.6.sha256.txt",
+        "asset_id": 905301295
+      }
+    ]
+  },
+  {
+    "version": "0.4.0",
+    "tag": "v0.4.0",
+    "release": "https://github.com/golthan/Netease_Account_creation_tools/releases/tag/v0.4.0",
+    "exact_source_retained": true,
+    "assets": [
+      {
+        "name": "NetEaseAccountCreator-Windows-0.4.0.zip",
+        "sha256": "29833498b481b45ba323a23032c7ad45d854bdf7179231bcecd3526c79062b0b",
+        "size": 273213657,
+        "url": "https://github.com/golthan/Netease_Account_creation_tools/releases/download/v0.4.0/NetEaseAccountCreator-Windows-0.4.0.zip",
+        "asset_id": 905247123
+      },
+      {
+        "name": "NetEaseAccountCreator-Windows-0.4.0.sha256.txt",
+        "sha256": "b6fd4ffb6435cc25811325cc35aca1e98e2deedb420f58374329987d763147ec",
+        "size": 107,
+        "url": "https://github.com/golthan/Netease_Account_creation_tools/releases/download/v0.4.0/NetEaseAccountCreator-Windows-0.4.0.sha256.txt",
+        "asset_id": 905259193
+      }
+    ]
+  },
+  {
+    "version": "0.4.1",
+    "tag": "v0.4.1",
+    "release": "https://github.com/golthan/Netease_Account_creation_tools/releases/tag/v0.4.1",
+    "exact_source_retained": true,
+    "assets": [
+      {
+        "name": "NetEaseAccountCreator-Windows-0.4.1.zip",
+        "sha256": "1e43137756787f6c6e6e0efdf01a21b654cd22c0da9560bb538ace5f350a53d1",
+        "size": 273215150,
+        "url": "https://github.com/golthan/Netease_Account_creation_tools/releases/download/v0.4.1/NetEaseAccountCreator-Windows-0.4.1.zip",
+        "asset_id": 905289172
+      },
+      {
+        "name": "NetEaseAccountCreator-Windows-0.4.1.sha256.txt",
+        "sha256": "a2d5a599950640ea589d348c2cb69c02b7cf83c0fbf6e88e411f5f82a97b7d9e",
+        "size": 107,
+        "url": "https://github.com/golthan/Netease_Account_creation_tools/releases/download/v0.4.1/NetEaseAccountCreator-Windows-0.4.1.sha256.txt",
+        "asset_id": 905290439
+      }
+    ]
+  }
+]

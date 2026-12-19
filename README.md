@@ -2,7 +2,7 @@
 
 Ứng dụng Windows có giao diện tiếng Việt để quản lý đăng ký NetEase và tiến độ WWM do người dùng xác nhận.
 
-[Tải Windows](https://github.com/golthan/Netease_Account_creation_tools/releases/latest) · [Hướng dẫn](HUONG_DAN.md) · [Thay đổi](CHANGELOG.md) · [Kiểm thử](VALIDATION.md)
+[Tải Windows](https://github.com/golthan/Netease_Account_creation_tools/releases/latest) · [Hướng dẫn](HUONG_DAN.md) · [Thay đổi](CHANGELOG.md) · [Các phiên bản và checksum](docs/RELEASES.md) · [Kiểm thử](VALIDATION.md)
 
 | Tab | Công dụng |
 | --- | --- |

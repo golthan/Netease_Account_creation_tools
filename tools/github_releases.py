@@ -10,6 +10,7 @@ import os
 import re
 import subprocess
 import sys
+import uuid
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -53,15 +54,19 @@ class GitHub:
         url = path if path.startswith('https://') else API + path
         if urllib.parse.urlsplit(url).hostname not in ('api.github.com', 'uploads.github.com'):
             raise RuntimeError('Unexpected API host')
+        if method == 'GET':
+            url += ('&' if '?' in url else '?') + '_verification=' + uuid.uuid4().hex
         data = json.dumps(payload).encode() if isinstance(payload, dict) else payload
         headers = {'Authorization': 'Bearer ' + self.token, 'Accept': 'application/vnd.github+json',
                    'X-GitHub-Api-Version': '2026-03-10', 'User-Agent': 'NetEase-release-publisher',
-                   'Content-Type': content_type}
+                   'Content-Type': content_type, 'Cache-Control': 'no-cache'}
         if hasattr(data, 'fileno'):
             headers['Content-Length'] = str(os.fstat(data.fileno()).st_size)
         request = urllib.request.Request(url, data=data, headers=headers, method=method)
         try:
             with urllib.request.build_opener(UploadHandler()).open(request, timeout=600) as response:
+                if response.status == 204:
+                    return None
                 return json.load(response)
         except urllib.error.HTTPError as exc:
             raise RuntimeError(f'GitHub API returned HTTP {exc.code} for {method} {urllib.parse.urlsplit(url).path}') from None
@@ -86,12 +91,16 @@ class GitHub:
                             'name': f'NetEase Account Creator {version}', 'body': body,
                             'draft': tuple(map(int,version.split('.'))) >= (0,4,1),
                             'prerelease': version in ('0.3.4', '0.3.5'),
-                            'make_latest': 'false' if old or tuple(map(int,version.split('.'))) < (0,4,0) else 'true'})
+                            'make_latest': 'false'})
 
-    def upload(self, release, path):
+    def upload(self, release, path, retry_incomplete=False):
         digest = hashlib.file_digest(path.open('rb'), 'sha256').hexdigest()
         assets = self.request('/releases/' + str(release['id']) + '/assets?per_page=100')
         asset = next((a for a in assets if a['name'] == path.name), None)
+        if (asset and retry_incomplete and asset['state'] == 'starter' and not asset.get('digest')
+                and asset['size'] in (0, path.stat().st_size)):
+            self.request('/releases/assets/'+str(asset['id']), 'DELETE')
+            asset = None
         if asset:
             if asset['size'] != path.stat().st_size or asset.get('digest') != 'sha256:' + digest:
                 raise RuntimeError('An existing asset has different contents. It will not be overwritten.')
@@ -134,6 +143,7 @@ def main():
     parser.add_argument('--inspect', action='store_true')
     parser.add_argument('--archives', action='store_true')
     parser.add_argument('--version')
+    parser.add_argument('--retry-incomplete', action='store_true')
     args = parser.parse_args()
     api = GitHub()
     if args.inspect:
@@ -163,10 +173,13 @@ def main():
         records[version] = {'release': release['html_url'], 'assets': []}
         for asset in (path,checksum):
             print('Uploading',asset.name,flush=True)
-            records[version]['assets'].append(api.upload(release,asset))
+            records[version]['assets'].append(api.upload(release,asset,args.retry_incomplete))
         if release['draft']:
             release = api.request('/releases/'+str(release['id']), 'PATCH', {'draft':False,'make_latest':'true'})
             records[version]['release'] = release['html_url']
+        published_assets = {a['id']: a for a in api.request('/releases/'+str(release['id'])+'/assets?per_page=100')}
+        for entry in records[version]['assets']:
+            entry['url'] = published_assets[entry['asset_id']]['browser_download_url']
         records_path.parent.mkdir(exist_ok=True)
         records_path.write_text(json.dumps(records,indent=2),encoding='utf8')
         print('Verified',release['html_url'],flush=True)
