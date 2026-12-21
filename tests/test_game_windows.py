@@ -33,3 +33,10 @@ def test_manual_copy(monkeypatch):
     write.reset_mock()
     clip.copy('', secret=True)
     write.assert_not_called()
+
+
+def test_elevation_check_reads_this_process_and_refuses_unknown_ones():
+    import os
+    from netease_creator import game_windows as game
+    assert game.elevated() == game.elevated(os.getpid())
+    assert game.elevated(0) is True  # unreadable: assume clicks would be blocked

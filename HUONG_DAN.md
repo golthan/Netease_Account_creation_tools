@@ -1,6 +1,6 @@
-# NetEase Account Creator 0.4.5
+# NetEase Account Creator 0.5.0
 
-Đóng phiên cũ, mở `NetEaseAccountCreator-0.4.5.exe` trong cùng thư mục để giữ tiến độ. Nếu tải ZIP từ GitHub, giải nén toàn bộ gói. Giữ thư mục `browsers` và `.state` cạnh EXE.
+Đóng phiên cũ, mở `NetEaseAccountCreator-0.5.0.exe` trong cùng thư mục để giữ tiến độ. Nếu tải ZIP từ GitHub, giải nén toàn bộ gói. Giữ thư mục `browsers` và `.state` cạnh EXE.
 
 | Tab | Cách sử dụng |
 | --- | --- |
@@ -10,6 +10,8 @@
 | Cài đặt | Lưu đường dẫn launcher, tùy chọn hiển thị trên cùng, âm thanh và sao lưu tự động. |
 
 Trong tab WWM, bấm **Mở launcher và bấm Enter Game**. Nút này chỉ mở game. Giữ launcher phía trước để chương trình tìm nút Enter Game trong tối đa 30 giây. Nếu nhận diện thất bại, chương trình thông báo để bạn bấm trực tiếp.
+
+**Tự vào game các tài khoản chờ** chạy lần lượt từ tài khoản đang chọn: mở launcher, đăng nhập, bấm Đồng ý, Start, chọn mục đầu tiên ở các màn Guidance, Controls, Difficulty, Social rồi Enter Jianghu. Nếu sau đăng nhập menu hiện nút Resume thay cho Start, tài khoản đã vào game trước đó nên chương trình tắt game và ghi Đã xác nhận luôn. Khi màn hình tải hiện ra, chương trình tắt game, ghi Đã xác nhận và sang tài khoản chờ tiếp theo. Launcher Where Winds Meet chạy bằng quyền Administrator, nên hãy mở NetEase Account Creator bằng chuột phải → **Run as administrator**, nếu không Windows sẽ chặn các cú bấm. Trước khi bấm: tắt game, để cửa sổ game tỉ lệ 16:9 (ví dụ 1600x900), không dùng chuột trong lúc chạy. Bấm lại nút để dừng.
 
 Bấm **Sao chép tài khoản**, dán vào game. Bấm **Sao chép mật khẩu**, dán trong 20 giây. Chương trình không theo dõi Ctrl+V. Mật khẩu riêng của tài khoản được ưu tiên, nếu chưa lưu riêng thì dùng ô mật khẩu chung ở tab đầu. **Đặt mật khẩu riêng** chỉ lưu giá trị trong ứng dụng, không đổi mật khẩu trên NetEase.
 

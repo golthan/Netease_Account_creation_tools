@@ -10,6 +10,8 @@ from .launch_mask import MASK
 
 user = c.windll.user32
 kernel = c.windll.kernel32
+advapi = c.windll.advapi32
+kernel.OpenProcess.restype = w.HANDLE
 kernel.GlobalAlloc.argtypes = [w.UINT, c.c_size_t]
 kernel.GlobalAlloc.restype = kernel.GlobalLock.restype = w.HANDLE
 kernel.GlobalLock.argtypes = kernel.GlobalUnlock.argtypes = kernel.GlobalFree.argtypes = [w.HANDLE]
@@ -74,6 +76,34 @@ def owner(handle):
         return Path(psutil.Process(pid.value).exe())
     except (psutil.Error, OSError):
         return None
+
+
+ADMIN_HINT = ('Launcher/game đang chạy bằng quyền Administrator nên Windows chặn chuột và phím từ chương trình. '
+              'Đóng NetEase Account Creator rồi mở lại bằng chuột phải → Run as administrator.')
+
+
+def elevated(pid=None):
+    """True when the process runs as administrator; a token we may not read is treated as elevated."""
+    handle = kernel.OpenProcess(0x1000, False, kernel.GetCurrentProcessId() if pid is None else pid)
+    if not handle:
+        return True
+    token = w.HANDLE()
+    try:
+        if not advapi.OpenProcessToken(handle, 8, c.byref(token)):
+            return True
+        value, size = w.DWORD(), w.DWORD()
+        ok = advapi.GetTokenInformation(token, 20, c.byref(value), 4, c.byref(size))
+        kernel.CloseHandle(token)
+        return bool(value.value) if ok else True
+    finally:
+        kernel.CloseHandle(handle)
+
+
+def input_blocked(handle):
+    """Windows silently drops our clicks and keys on a window of a process with higher rights."""
+    pid = w.DWORD()
+    user.GetWindowThreadProcessId(handle, c.byref(pid))
+    return not elevated() and elevated(pid.value)
 
 
 def game_running():

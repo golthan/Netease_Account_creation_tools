@@ -1,6 +1,8 @@
 import html
 import json
 import os
+import queue
+import threading
 import tkinter as tk
 import uuid
 from pathlib import Path
@@ -22,6 +24,7 @@ class ManagementUI:
         self.backup_timer = None
         self.last_backup_revision = None
         self.overview_tab = self.settings_tab = None
+        self.auto_stop = None
 
     def notify(self):
         if self.settings.get('sound') and not self.smoke:
@@ -115,7 +118,8 @@ class ManagementUI:
         bar = ttk.Frame(body)
         bar.pack(fill='x', pady=(8, 12))
         ttk.Label(bar, text='Where Winds Meet', font=('Segoe UI Semibold', 21)).pack(side='left')
-        ttk.Button(bar, text='Mở launcher và bấm Enter Game', style='Accent.TButton', command=self.launch_game).pack(side='right')
+        ttk.Button(bar, text='Dừng tự vào game' if self.auto_stop else 'Tự vào game các tài khoản chờ', style='Accent.TButton', command=self.auto_play).pack(side='right')
+        ttk.Button(bar, text='Mở launcher và bấm Enter Game', command=self.launch_game).pack(side='right', padx=(0, 8))
         ttk.Button(bar, text='Mini Mode', command=self.open_mini).pack(side='right', padx=8)
         ttk.Label(body, textvariable=self.launch_status, foreground='#245ac6').pack(anchor='e')
         stats = '  •  '.join(f'{STATES[s]} {sum(r["state"]==s for r in rows)}' for s in STATES)
@@ -227,10 +231,10 @@ class ManagementUI:
         self.refresh()
         self.notify()
 
-    def wwm_change(self, state, advance=True):
+    def wwm_change(self, state, advance=True, name=None):
         if self.runner.active.is_set() or self.store.demo or self.mode_changing:
             return
-        name = self.current_name.get()
+        name = name or self.current_name.get()
         try:
             if not name:
                 raise AppError('Chưa chọn tài khoản.')
@@ -244,6 +248,72 @@ class ManagementUI:
             self.after_management()
         except Exception as exc:
             self.show_error(exc)
+
+    def auto_play(self):
+        """Log the selected pending account into the game, confirm it at the loading screen and go on to the next."""
+        from .game_login import Game
+        if self.auto_stop:
+            self.auto_stop.set()
+            self.launch_status.set('Đang dừng tự vào game…')
+            return
+        if self.runner.active.is_set() or self.store.demo or self.mode_changing or self.shutting_down:
+            return
+        try:
+            name = self.current_name.get()
+            row = next((r for r in self.completed_accounts() if r['username'] == name), None)
+            if not row or row['state'] != 'pending':
+                raise AppError('Chọn một tài khoản đang chờ để tự vào game.')
+            password = self.store.account_password(name, self.password.get())
+            if not password:
+                raise AppError('Nhập mật khẩu dùng chung ở tab Lập tài khoản hoặc đặt mật khẩu riêng.')
+            launcher = Path(self.settings['launcher'])
+            if not launcher.is_file():
+                raise AppError('Chưa tìm thấy launcher. Đặt đường dẫn launcher trong tab Cài đặt.')
+        except Exception as exc:
+            self.show_error(exc)
+            return
+        self.logs.secrets.add(password)
+        self.clip.cancel()
+        stop, results = threading.Event(), queue.Queue()
+        self.auto_stop = stop
+        def report(message):
+            results.put(('log', message))
+        def work():
+            try:
+                Game(stop, report, self.root.winfo_id()).play(name, password, launcher)
+                results.put(('done', None))
+            except Exception as exc:
+                results.put(('error', exc if isinstance(exc, AppError) else AppError(f'Lỗi {type(exc).__name__} khi tự vào game. Đã dừng.')))
+        def poll():
+            try:
+                while True:
+                    kind, value = results.get_nowait()
+                    if kind == 'log':
+                        self.launch_status.set(value)
+                        self.logs.append('THÔNG TIN', value, '', name)
+                        self.render_logs()
+                        continue
+                    self.auto_stop = None
+                    if kind == 'error':
+                        self.render_wwm()
+                        self.show_error(value)
+                        return
+                    self.logs.append('THÀNH CÔNG', 'Đã vào tới màn hình tải sau Enter Jianghu và tắt game.', '', name)
+                    self.wwm_change('confirmed', name=name)
+                    if not stop.is_set() and not self.shutting_down and self.current_name.get():
+                        self.root.after(3000, self.auto_play)
+                    return
+            except queue.Empty:
+                pass
+            except Exception as exc:
+                self.auto_stop = None
+                self.render_wwm()
+                self.show_error(exc)
+                return
+            self.root.after(300, poll)
+        threading.Thread(target=work, name='wwm-auto', daemon=True).start()
+        self.render_wwm()
+        poll()
 
     def undo_current(self):
         if self.runner.active.is_set() or self.store.demo or self.mode_changing:

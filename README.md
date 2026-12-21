@@ -7,13 +7,15 @@
 | Tab | Công dụng |
 | --- | --- |
 | Tổng quan | Thống kê, tiến độ, lịch sử các đợt và thao tác WWM, xuất CSV |
-| Lập tài khoản | Tiền tố và dải số tùy chọn, log, tiếp tục và đối chiếu |
-| Where Winds Meet | Tìm kiếm, lọc trạng thái, sao chép riêng tên/mật khẩu, ghi chú, hoàn tác, Mini Mode |
+| Lập tài khoản | Tiền tố và dải số tùy chọn, chọn trang mail tạm (mailtemp.vn hoặc temp-mail.io), log, tiếp tục và đối chiếu |
+| Where Winds Meet | Tự vào game các tài khoản chờ, tìm kiếm, lọc trạng thái, sao chép riêng tên/mật khẩu, ghi chú, hoàn tác, Mini Mode |
 | Cài đặt | Launcher, hiển thị trên cùng, âm thanh, sao lưu và khôi phục |
 
 Giải nén gói Windows và giữ thư mục `browsers` cạnh EXE. Khi nâng cấp, đóng phiên cũ và đặt EXE mới trong cùng thư mục dữ liệu. Bản mới đọc dữ liệu cũ khi khởi động. Có chế độ Mô phỏng với kho dữ liệu riêng.
 
 ![Giao diện WWM với dữ liệu minh họa](docs/wwm.png)
+
+Nút **Tự vào game các tài khoản chờ** lần lượt mở launcher, đăng nhập, đồng ý chính sách, bấm Start, chọn chế độ mặc định tới Enter Jianghu rồi tắt game ở màn hình tải và ghi Đã xác nhận. Tài khoản hiện nút Resume thay cho Start được ghi Đã xác nhận ngay. Chương trình nhận diện màn hình bằng ảnh chụp cửa sổ game (tỉ lệ 16:9) và điều khiển chuột/bàn phím thật, nên cần chạy bằng **Run as administrator** vì launcher chạy quyền Administrator, và không dùng máy trong lúc chạy.
 
 Nút chuyển tiếp ghi nhận tài khoản đang chọn là đã xác nhận WWM. Chương trình không truy vấn trạng thái nhân vật trên máy chủ. Tên và mật khẩu được sao chép bằng hai nút độc lập.
 

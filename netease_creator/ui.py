@@ -369,6 +369,9 @@ class Application(ManagementUI):
                 report('Hết thời gian chờ. Hãy bấm Enter Game thủ công.')
                 return
             handle = game.launcher_window(launcher)
+            if handle and game.input_blocked(handle):
+                report('Không bấm được Enter Game. ' + game.ADMIN_HINT)
+                return
             try:
                 if handle and game.user.GetForegroundWindow() == handle and game.click_enter(handle, launcher):
                     report('Đã gửi một lần bấm Enter Game. Nếu game chưa mở, hãy bấm thủ công.')
@@ -502,6 +505,8 @@ class Application(ManagementUI):
             self.mini.destroy()
             self.mini = None
         self.mode_changing = True
+        if self.auto_stop:
+            self.auto_stop.set()
         self.set_busy(True)
         self.runner.close()
 
@@ -585,6 +590,8 @@ class Application(ManagementUI):
             self.root.after_cancel(self.backup_timer)
             self.backup_timer = None
         self.clip.cancel()
+        if self.auto_stop:
+            self.auto_stop.set()
         if self.launch_timer:
             self.root.after_cancel(self.launch_timer)
         self.set_busy(True)

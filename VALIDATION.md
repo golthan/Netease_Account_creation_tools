@@ -1,6 +1,6 @@
-# Kiểm thử phiên bản 0.4.5
+# Kiểm thử phiên bản 0.5.0
 
-Đã chạy thành công 41 bài kiểm thử trên Windows với Python 3.13. Bộ kiểm thử dùng dữ liệu tạm và các trang web mô phỏng.
+Đã chạy thành công 57 bài kiểm thử trên Windows với Python 3.13. Bộ kiểm thử dùng dữ liệu tạm và các trang web mô phỏng.
 
 | Nhóm | Nội dung |
 | --- | --- |
@@ -10,6 +10,7 @@
 | Sao lưu | Snapshot SQLite, giữ 10 bản, ZIP hỏng, dữ liệu không hợp lệ, khôi phục sau gián đoạn |
 | Giao diện | Chọn tài khoản, hai nút sao chép, nút launcher, Mini Mode, khôi phục và đổi chế độ |
 | Kho mật khẩu | DPAPI Windows và tách dữ liệu mô phỏng |
+| Tự vào game | Nhận diện 7 màn hình trên bản ghi thật ở 3 kích thước cửa sổ, thứ tự thao tác, dừng khi đăng nhập lỗi hoặc game tự đăng nhập |
 | Xuất dữ liệu | CSV tiếng Việt và xử lý trường có thể bị Excel hiểu thành công thức |
 
 Đã nâng cấp bản sao cô lập của dữ liệu cũ, mở lại hai lần và kiểm tra sao lưu/khôi phục. Số tài khoản và số xác nhận WWM được bảo toàn. Chưa áp dụng nâng cấp vào thư mục dữ liệu đang chạy của người dùng.

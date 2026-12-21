@@ -1,5 +1,15 @@
 # Lịch sử thay đổi
 
+## 0.5.0
+
+- Nút Tự vào game các tài khoản chờ ở tab Where Winds Meet: mở launcher, bấm Enter Game, đăng nhập, đồng ý chính sách, bấm Start, chọn mục đầu ở các màn chọn chế độ, bấm Enter Jianghu và tắt game khi thấy màn hình tải. Xong thì xác nhận tài khoản và chuyển sang tài khoản chờ tiếp theo.
+- Báo rõ khi launcher/game chạy quyền Administrator mà chương trình chưa chạy Run as administrator (Windows chặn chuột và phím trong trường hợp này), cho cả nút Mở launcher và bấm Enter Game.
+- Chờ 10 giây sau đăng nhập để bảng điều khoản kịp hiện rồi mới bấm Start; không bấm lại khi màn Enter Jianghu đang chuyển.
+- Tài khoản hiện nút Resume thay cho Start (đã vào game trước đó): tắt game và ghi Đã xác nhận luôn.
+- Nhận ra menu bằng logo game, kể cả khi chữ Start đang sáng.
+- Nhận ra màn chọn chế độ cả khi chưa chọn mục nào, nên tự chọn mục đầu và bấm Next ở mọi màn tới Enter Jianghu.
+- Dừng ngay khi đăng nhập thất bại, không nhận ra màn hình hoặc game đang chạy sẵn, để không vào nhầm tài khoản.
+
 ## 0.4.5
 
 - Thêm ô Trang lấy mail ở tab Lập tài khoản để chọn mailtemp.vn hoặc temp-mail.io. Lựa chọn được lưu cho lần mở sau và áp dụng cho mail mới, kể cả khi bấm Tiếp tục một tài khoản đang chờ thư.
