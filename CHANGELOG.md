@@ -1,5 +1,9 @@
 # Lịch sử thay đổi
 
+## 0.5.2
+
+- Popup "Slow connection" của NetEase (thỉnh thoảng hiện khi bấm Continue) được tự bấm Confirm rồi làm tiếp, không dừng cả đợt. Nếu ô nhập mã chưa hiện thì bấm Continue lại; bước gửi đăng ký cuối không bao giờ gửi lại.
+
 ## 0.5.1
 
 - Tài khoản dán thêm vào bảng trong accounts.md (từ sổ khác) được nạp vào danh sách Where Winds Meet khi mở app, giữ nguyên trạng thái và ghi chú.

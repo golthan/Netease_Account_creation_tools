@@ -16,6 +16,7 @@ ACCOUNT_URL = 'https://account.wherewindsmeetgame.com/page/account-management/wh
 MAIL_WAIT = 180
 MAX_MAILBOXES = 3
 MAX_PAGE_OPENS = 4
+MAX_SLOW_POPUPS = 5
 
 
 class MailboxError(UserAction):
@@ -120,6 +121,7 @@ class BrowserAdapter:
         self.name = ''
         self.stage = ''
         self.network_error = None
+        self.slow_popups = 0
         self.region_ok = False
         self.baseline = set()
         self.mail_site = 'mailtemp.vn'  # set by the runner from the UI choice
@@ -157,6 +159,7 @@ class BrowserAdapter:
                 if frame.is_visible():
                     raise UserAction('Có CAPTCHA. Hãy xử lý trực tiếp trong trình duyệt rồi chọn Tiếp tục.')
         if self.page and not self.page.is_closed():
+            self.dismiss_slow_popup()
             errors = self.page.locator('.toast-text:visible, .The-input-component.error .hint:visible, .error-hint:visible')
             for error in errors.all():
                 text = error.inner_text().strip()
@@ -170,6 +173,17 @@ class BrowserAdapter:
                     if re.search(r'code|verification', text, re.I):
                         raise UserAction('Dịch vụ báo lỗi xác minh. Hãy xem thông báo trong trình duyệt; không tự gửi lại mã.')
                     raise UserAction('Biểu mẫu đang báo lỗi. Hãy kiểm tra thông báo trong trình duyệt rồi xử lý trước khi tiếp tục.')
+
+    def dismiss_slow_popup(self):
+        # NetEase sometimes shows "Slow connection" for no real reason; Confirm closes it and the form keeps working.
+        slow = self.page.get_by_text(re.compile('Slow connection', re.I))
+        if not (slow.count() and slow.first.is_visible()):
+            return
+        self.slow_popups += 1
+        if self.slow_popups > MAX_SLOW_POPUPS:
+            raise UserAction(f'NetEase báo "Slow connection" {MAX_SLOW_POPUPS} lần với tài khoản này. Kiểm tra mạng rồi chọn Tiếp tục.')
+        self.page.get_by_text('Confirm', exact=True).last.click()
+        self.report('CẢNH BÁO', 'NetEase báo "Slow connection". Đã bấm Confirm và làm tiếp.', self.name, 'Slow connection')
 
     def wait_for(self, condition, seconds, message, error=UserAction):
         deadline = time.monotonic() + seconds
@@ -304,6 +318,7 @@ class BrowserAdapter:
         if self.name != name or not self.context or (self.page and self.page.is_closed()) or mail_closed or site_changed:
             self.name = name
             self.network_error = None
+            self.slow_popups = 0
             session = self.secret_store.read('session_' + name)
             if not row['submitted']:
                 # Nothing was registered and a reloaded form has lost its code field: start over with a new mailbox.
@@ -350,7 +365,20 @@ class BrowserAdapter:
             self.page.locator('.area-select .resister-continue-button').click()
 
         if self.stage == 'email_submitted':
-            self.wait_for(lambda: self.page.locator('input[name="code"]').is_visible(), 30, 'Chưa xác nhận được yêu cầu mã. Kiểm tra trình duyệt; chương trình không tự gửi lại.')
+            seen, retry_at = self.slow_popups, None
+            def code_ready():
+                nonlocal seen, retry_at
+                if self.page.locator('input[name="code"]').is_visible():
+                    return True
+                if self.slow_popups != seen:
+                    seen, retry_at = self.slow_popups, time.monotonic() + 3
+                # The popup cancelled the request: press Continue again if the form is still there.
+                button = self.page.locator('.area-select .resister-continue-button')
+                if retry_at and time.monotonic() >= retry_at and button.is_visible():
+                    retry_at = None
+                    button.click()
+                return False
+            self.wait_for(code_ready, 60, 'Chưa xác nhận được yêu cầu mã. Kiểm tra trình duyệt; chương trình không tự gửi lại.')
             self.advance('waiting_code', 'waiting_email', f'Đang chờ thư xác minh (tối đa {MAIL_WAIT} giây).')
 
         if self.stage == 'waiting_code':

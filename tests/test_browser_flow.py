@@ -22,7 +22,8 @@ REGISTER = '''
 let email;
 async function next() {
  email=document.querySelector('[name=email]').value;
- await fetch('/api/send-code');
+ const reply=await (await fetch('/api/send-code')).json();
+ if(reply.slow){document.body.insertAdjacentHTML('beforeend','<div id="slow"><p>Slow connection. Please check your connection and try again.</p><div class="btn" onclick="this.parentNode.remove()">Confirm</div></div>');return;}
  document.getElementById('form').outerHTML=`<div class="check-code"><input name="code"><input name="nickname"><input name="hash_password" type="password"><input name="confirmPassword" type="password"><div class="resister-continue-button" onclick="finish()">Continue</div></div>`;
 }
 async function finish() {
@@ -35,8 +36,8 @@ async function finish() {
 '''
 
 
-def make_adapter(tmp_path, dead=0, broken_homes=0, site='mailtemp.vn', dead_host=''):
-    state = {'mail_sent': False, 'creates': [], 'mailboxes': 0, 'homes': 0}
+def make_adapter(tmp_path, dead=0, broken_homes=0, site='mailtemp.vn', dead_host='', slow=0):
+    state = {'mail_sent': False, 'creates': [], 'mailboxes': 0, 'homes': 0, 'sends': 0}
     def route(request_route):
         request = request_route.request
         host = urlparse(request.url).hostname
@@ -51,8 +52,9 @@ def make_adapter(tmp_path, dead=0, broken_homes=0, site='mailtemp.vn', dead_host
             elif path.endswith('/register'):
                 body = REGISTER
             elif path == '/api/send-code':
-                state['mail_sent'] = True
-                body = '{}'
+                state['sends'] += 1
+                state['mail_sent'] = state['sends'] > slow
+                body = '{}' if state['mail_sent'] else '{"slow":1}'
             elif path == '/api/create':
                 state['creates'].append(json.loads(request.post_data))
                 body = '{}'
@@ -187,6 +189,16 @@ def test_switching_mail_site_on_resume_takes_a_new_mailbox_from_that_site(tmp_pa
         assert adapter.run(store.rows(batch)[0], 'test-only-password')
         assert adapter.provider is browser.TempMailIO
         assert state['creates'] == [{'name': 'botgolthan165', 'code': '024817', 'email': f'fixture{state["mailboxes"]}@example.invalid'}]
+    finally:
+        adapter.close()
+        store.close()
+
+
+def test_slow_connection_popup_is_confirmed_and_the_form_continues(tmp_path):
+    adapter, store, batch, state = make_adapter(tmp_path, slow=2)
+    try:
+        assert adapter.run(store.rows(batch)[0], 'test-only-password')
+        assert state['sends'] == 3 and len(state['creates']) == 1 and state['mailboxes'] == 1
     finally:
         adapter.close()
         store.close()
