@@ -1,5 +1,10 @@
 # Lịch sử thay đổi
 
+## 0.5.1
+
+- Tài khoản dán thêm vào bảng trong accounts.md (từ sổ khác) được nạp vào danh sách Where Winds Meet khi mở app, giữ nguyên trạng thái và ghi chú.
+- Giao diện mới tông xanh trời nhạt: thanh tiêu đề màu, nút, ô nhập và bảng đồng bộ màu.
+
 ## 0.5.0
 
 - Nút Tự vào game các tài khoản chờ ở tab Where Winds Meet: mở launcher, bấm Enter Game, đăng nhập, đồng ý chính sách, bấm Start, chọn mục đầu ở các màn chọn chế độ, bấm Enter Jianghu và tắt game khi thấy màn hình tải. Xong thì xác nhận tài khoản và chuyển sang tài khoản chờ tiếp theo.

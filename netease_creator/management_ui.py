@@ -48,12 +48,12 @@ class ManagementUI:
         cards = ttk.Frame(body)
         cards.pack(fill='x', pady=(8, 20))
         for i, (title, value, color) in enumerate([
-            ('Đã đăng ký', len(completed), '#245ac6'), ('Đã xác nhận WWM', done, '#087665'),
+            ('Đã đăng ký', len(completed), '#1f7fc4'), ('Đã xác nhận WWM', done, '#087665'),
             ('WWM còn lại', len(completed)-done, '#805d16'), ('WWM gặp lỗi', errors, '#b42318')]):
             cards.columnconfigure(i, weight=1)
-            card = tk.Frame(cards, bg='white', padx=18, pady=18, highlightthickness=1, highlightbackground='#dbe3ef')
+            card = tk.Frame(cards, bg='white', padx=18, pady=18, highlightthickness=1, highlightbackground='#cfe5f6')
             card.grid(row=0, column=i, sticky='nsew', padx=5)
-            tk.Label(card, text=title, bg='white', fg='#546078', font=('Segoe UI', 11)).pack(anchor='w')
+            tk.Label(card, text=title, bg='white', fg='#58718a', font=('Segoe UI', 11)).pack(anchor='w')
             tk.Label(card, text=str(value), bg='white', fg=color, font=('Segoe UI Semibold', 26)).pack(anchor='w')
         ratio = done / len(completed) * 100 if completed else 0
         ttk.Label(body, text=f'Tiến độ WWM  {ratio:.1f}%  •  Trạng thái do bạn xác nhận', font=('Segoe UI Semibold', 12)).pack(anchor='w')
@@ -121,7 +121,7 @@ class ManagementUI:
         ttk.Button(bar, text='Dừng tự vào game' if self.auto_stop else 'Tự vào game các tài khoản chờ', style='Accent.TButton', command=self.auto_play).pack(side='right')
         ttk.Button(bar, text='Mở launcher và bấm Enter Game', command=self.launch_game).pack(side='right', padx=(0, 8))
         ttk.Button(bar, text='Mini Mode', command=self.open_mini).pack(side='right', padx=8)
-        ttk.Label(body, textvariable=self.launch_status, foreground='#245ac6').pack(anchor='e')
+        ttk.Label(body, textvariable=self.launch_status, foreground='#1f7fc4').pack(anchor='e')
         stats = '  •  '.join(f'{STATES[s]} {sum(r["state"]==s for r in rows)}' for s in STATES)
         ttk.Label(body, text=stats, font=('Segoe UI Semibold', 11)).pack(anchor='w', pady=(0, 8))
         ttk.Progressbar(body, maximum=max(len(rows),1), value=done).pack(fill='x', pady=(0, 14))
@@ -140,7 +140,7 @@ class ManagementUI:
         filt.pack(fill='x', pady=(0,8))
         filt.bind('<<ComboboxSelected>>', lambda e: fill())
         self.wwm_tree = self.make_tree(left, [('name','Tài khoản',160), ('state','Trạng thái',130)], height=7)
-        for s, color in [('confirmed','#087665'),('error','#b42318'),('skipped','#805d16'),('pending','#245ac6')]:
+        for s, color in [('confirmed','#087665'),('error','#b42318'),('skipped','#805d16'),('pending','#1f7fc4')]:
             self.wwm_tree.tag_configure(s, foreground=color)
         def fill():
             self.wwm_tree.delete(*self.wwm_tree.get_children())
@@ -155,13 +155,13 @@ class ManagementUI:
         self.wwm_state_label.pack(anchor='w', pady=(0,6))
         self.account_actions(right)
         ttk.Label(right, text='Ghi chú tài khoản').pack(anchor='w', pady=(10,4))
-        self.note_text = tk.Text(right, height=3, font=('Segoe UI',10), wrap='word', relief='solid', borderwidth=1)
+        self.note_text = tk.Text(right, height=3, font=('Segoe UI',10), wrap='word', relief='flat', borderwidth=0, padx=6, pady=0, highlightthickness=1, highlightbackground='#cfe5f6', highlightcolor='#2b95dc')
         self.note_text.pack(fill='x')
         note_bar = ttk.Frame(right)
         note_bar.pack(fill='x', pady=6)
         ttk.Button(note_bar, text='Lưu ghi chú', command=self.save_note).pack(side='left')
         ttk.Button(note_bar, text='Đặt mật khẩu riêng', command=self.set_private_password).pack(side='right')
-        self.upcoming_label = ttk.Label(body, foreground='#546078', wraplength=1000)
+        self.upcoming_label = ttk.Label(body, foreground='#58718a', wraplength=1000)
         self.upcoming_label.pack(side='bottom', fill='x', before=panels, pady=(10,4))
         def selected(event=None):
             self.clip.cancel()
@@ -485,4 +485,4 @@ class ManagementUI:
         backups=self.make_tree(box,[('name','Bản sao lưu',360),('size','Dung lượng',120)],height=4)
         for path in sorted((self.store.root/'backups').glob('backup-*.zip'),reverse=True):
             backups.insert('','end',values=(path.name,f'{path.stat().st_size/1024:.0f} KB'))
-        ttk.Label(body,text='Bản sao lưu chứa dữ liệu tài khoản. Kho mật khẩu và phiên được giữ ở dạng Windows đã bảo vệ.',foreground='#546078').pack(anchor='w')
+        ttk.Label(body,text='Bản sao lưu chứa dữ liệu tài khoản. Kho mật khẩu và phiên được giữ ở dạng Windows đã bảo vệ.',foreground='#58718a').pack(anchor='w')

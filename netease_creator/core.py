@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ctypes
 import hashlib
+import html
 import json
 import os
 import re
@@ -275,14 +276,33 @@ class Store(ManagementStore):
                 if row and (row['status'] != 'completed' or cell(row['email']) != email or region != 'Vietnam' or row['batch_id'] != batch or local_time(row['created_at']) != created):
                     raise AppError('accounts.md mâu thuẫn với tiến độ nội bộ: ' + name)
                 self.notes[name] = note
-            # Preserve rows from an imported/moved ledger even if its DB is missing.
+            # Rows pasted from another ledger become managed accounts; any that cannot be adopted are kept verbatim.
             self.foreign_rows = [line for line in section.splitlines() if line.startswith('| ') and line.split('|')[1].strip() in self.notes and not self.db.execute('SELECT 1 FROM accounts WHERE username=?', (line.split('|')[1].strip(),)).fetchone()]
+            self.foreign_rows = [line for line in self.foreign_rows if not self._adopt_row(line)]
         else:
             self.foreign_rows = []
             prefix = text.rstrip() + '\n\n' if text.strip() else '# Danh sách tài khoản NetEase\n\n'
             if self.demo:
                 prefix = '# DỮ LIỆU MÔ PHỎNG — KHÔNG PHẢI TÀI KHOẢN THẬT\n\n' + prefix
             self.document = prefix + f'## Tài khoản đã hoàn tất\n\n{BEGIN}\n{END}\n\n## Đợt đang dừng / cần kiểm tra\n\n{ISSUE_BEGIN}\n{ISSUE_END}\n'
+
+    def _adopt_row(self, line):
+        """Add one completed ledger row to the database so it shows in the WWM list. False if it does not fit."""
+        name, email, _region, created, batch, _note = [p.strip() for p in line.strip().strip('|').split('|')]
+        number = re.search(r'([0-9]+)$', name)
+        try:
+            when = datetime.strptime(created, '%Y-%m-%d %H:%M:%S').replace(tzinfo=LOCAL_TZ).astimezone(timezone.utc).isoformat(timespec='seconds')
+        except ValueError:
+            return False
+        email = html.unescape(email)
+        with self.db:
+            if not number or self.db.execute('SELECT 1 FROM accounts WHERE email=?', (email,)).fetchone():
+                return False
+            self.db.execute("INSERT OR IGNORE INTO batches VALUES (?,?,0,'completed',?)", (batch, int(number.group(1)), when))
+            self.db.execute("UPDATE batches SET count=count+1 WHERE id=? AND status='completed'", (batch,))
+            self.db.execute("INSERT INTO accounts (username,sequence,batch_id,email,status,step,created_at,updated_at,submitted) VALUES (?,?,?,?,'completed','Nhập từ accounts.md',?,?,1)",
+                            (name, int(number.group(1)), batch, email, when, utc_now()))
+        return True
 
     def sync_markdown(self):
         with self.guard:

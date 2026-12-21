@@ -177,3 +177,20 @@ def test_restart_marks_uncertain_account_and_preserves_target_range(tmp_path):
     assert store.rows(batch)[1]['status'] == 'planned'
     assert store.unfinished()[0]['status'] == 'stopped'
     store.close()
+
+
+def test_rows_pasted_into_the_ledger_join_the_wwm_list(tmp_path):
+    store = Store(tmp_path)
+    store.close()
+    text = store.path.read_text(encoding='utf-8').replace('<!-- NETEASE-ACCOUNTS:END -->',
+        '| botgolthan228 | a@x.com | Vietnam | 2026-12-18 21:12:35 | b4b5817847 | WWM chưa xác nhận |\n'
+        '| botgolthan229 | b@x.com | Vietnam | 2026-12-18 21:12:56 | b4b5817847 | WWM đã xác nhận |\n'
+        '<!-- NETEASE-ACCOUNTS:END -->')
+    store.path.write_text(text, encoding='utf-8')
+    for _ in range(2):  # adopted once, then read back from the database without conflicts
+        store = Store(tmp_path)
+        rows = {r['username']: r for r in store.managed_accounts()}
+        assert rows['botgolthan228']['state'] == 'pending' and rows['botgolthan229']['state'] == 'confirmed'
+        assert store.path.read_text(encoding='utf-8').count('botgolthan228') == 1
+        assert '2026-12-18 21:12:35' in store.path.read_text(encoding='utf-8')
+        store.close()
