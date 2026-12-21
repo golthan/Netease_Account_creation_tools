@@ -13,7 +13,6 @@ from urllib.parse import urlparse
 from .core import AppError, UserAction, Secrets, app_directory
 
 ACCOUNT_URL = 'https://account.wherewindsmeetgame.com/page/account-management/wherewindsmeet/home'
-MAIL_URL = 'https://mailtemp.vn/'
 MAIL_WAIT = 180
 MAX_MAILBOXES = 3
 MAX_PAGE_OPENS = 4
@@ -21,6 +20,77 @@ MAX_PAGE_OPENS = 4
 
 class MailboxError(UserAction):
     """The mailbox is unusable before final submission, so another one may be tried."""
+
+
+class MailTempVN:
+    url = 'https://mailtemp.vn/'
+    hosts = ('mailtemp.vn',)
+    items = '.inbox .list .item'
+
+    @staticmethod
+    def address(page):
+        # The address is rendered as <span class=local> + <span class=domain>.
+        loc = page.locator('.hero .address:not(.loading)')
+        return re.sub(r'\s+', '', loc.inner_text()).lower() if loc.count() else ''
+
+    @staticmethod
+    def key_parts(item):
+        return [item.locator(sel).first.inner_text() if item.locator(sel).count() else '' for sel in ('.who', '.subject', '.code-cell')]
+
+    @staticmethod
+    def subject(item):
+        return item.locator('.subject').inner_text().strip()
+
+    @staticmethod
+    def open(page, item, wait):
+        """Open a message; return (sender text, message text)."""
+        item.click()
+        head = page.locator('.reader .reader-head')
+        wait(lambda: head.locator('h2').is_visible() and not page.locator('.reader .reader-body .empty').count())
+        return head.locator('.meta').first.inner_text(), page.locator('.reader').inner_text()
+
+    @staticmethod
+    def refresh(page):
+        return page.locator('.inbox button[aria-label="Làm mới hộp thư"]')
+
+
+class TempMailIO:
+    url = 'https://temp-mail.io/en'
+    hosts = ('temp-mail.io',)
+    items = '[data-qa="message"]'
+
+    @staticmethod
+    def address(page):
+        loc = page.locator('#email')
+        return loc.input_value().strip().lower() if loc.count() else ''
+
+    @staticmethod
+    def sender(item):
+        return item.locator('[data-qa="heading"] [title]').first.get_attribute('title') or ''
+
+    @classmethod
+    def key_parts(cls, item):
+        return [cls.sender(item), item.locator('[data-qa="message-subject"]').inner_text(), item.locator('.message__body').inner_text()]
+
+    @staticmethod
+    def subject(item):
+        return item.locator('[data-qa="message-subject"]').inner_text().strip()
+
+    @classmethod
+    def open(cls, page, item, wait):
+        # The sender address is only shown in the list; opening a message navigates away from it.
+        sender = cls.sender(item)
+        item.click()
+        page.wait_for_load_state('domcontentloaded')
+        wait(lambda: page.locator('[data-qa="message-page"] [data-qa="message-subject"]').is_visible())
+        return sender, page.locator('[data-qa="message-page"]').inner_text()
+
+    @staticmethod
+    def refresh(page):
+        return page.get_by_role('button', name='refresh', exact=True)
+
+
+MAIL_SITES = {'mailtemp.vn': MailTempVN, 'temp-mail.io': TempMailIO}
 
 
 def extract_code(text):
@@ -52,6 +122,8 @@ class BrowserAdapter:
         self.network_error = None
         self.region_ok = False
         self.baseline = set()
+        self.mail_site = 'mailtemp.vn'  # set by the runner from the UI choice
+        self.provider = MailTempVN
 
     def start(self):
         if self.browser:
@@ -68,7 +140,7 @@ class BrowserAdapter:
 
     def response(self, response):
         host = urlparse(response.url).hostname or ''
-        relevant = host == 'passport.mpsdk.easebar.com' or host == 'mailtemp.vn'
+        relevant = host == 'passport.mpsdk.easebar.com' or any(host == h or host.endswith('.' + h) for site in MAIL_SITES.values() for h in site.hosts)
         if relevant and response.request.resource_type in ('xhr', 'fetch', 'document') and response.status in (403, 429, 500, 502, 503, 504):
             self.network_error = f'Dịch vụ {host} trả HTTP {response.status}. Đã dừng; không tự gửi lại.'
 
@@ -117,7 +189,7 @@ class BrowserAdapter:
     def save_session(self):
         if self.context:
             payload = {'state': self.context.storage_state(), 'stage': self.stage,
-                       'mail_url': self.mail.url if self.mail else MAIL_URL,
+                       'mail_url': self.mail.url if self.mail else self.provider.url,
                        'page_url': self.page.url if self.page else '',
                        'region_ok': self.region_ok, 'baseline': sorted(self.baseline)}
             self.secret_store.write('session_' + self.name, json.dumps(payload))
@@ -206,6 +278,8 @@ class BrowserAdapter:
         raise UserAction(f'Đã mở trang NetEase {MAX_PAGE_OPENS} lần nhưng không tải được form đăng ký. Kiểm tra mạng rồi chọn Tiếp tục.')
 
     def reset_mailbox(self):
+        # The site is fixed per mailbox, so a mailbox in use keeps being read from its own site.
+        self.provider = MAIL_SITES[self.mail_site]
         self.create_context()
         self.stage = 'new'
         self.region_ok = False
@@ -226,7 +300,8 @@ class BrowserAdapter:
         self.start()
         name = row['username']
         mail_closed = self.mail and self.mail.is_closed() and not row['submitted']
-        if self.name != name or not self.context or (self.page and self.page.is_closed()) or mail_closed:
+        site_changed = self.provider is not MAIL_SITES[self.mail_site] and not row['submitted']
+        if self.name != name or not self.context or (self.page and self.page.is_closed()) or mail_closed or site_changed:
             self.name = name
             self.network_error = None
             session = self.secret_store.read('session_' + name)
@@ -254,14 +329,14 @@ class BrowserAdapter:
         if self.stage == 'new':
             self.report('THÔNG TIN', 'Đang lấy hộp thư mới.', name, 'Email')
             self.mail = self.context.new_page()
-            self.mail.goto(MAIL_URL, wait_until='domcontentloaded')
+            self.mail.goto(self.provider.url, wait_until='domcontentloaded')
             def read_email():
                 value = self.mailbox_address()
                 return value if re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+', value) else None
-            email = self.wait_for(read_email, 40, 'Không lấy được địa chỉ email. Hãy kiểm tra mailtemp.vn trong trình duyệt.', MailboxError)
+            email = self.wait_for(read_email, 40, f'Không lấy được địa chỉ email từ {self.mail_site}.', MailboxError)
             if any(r['email'] == email and r['username'] != name for r in self.store.rows()):
-                raise AppError('mailtemp.vn trả về email đã được sử dụng trong danh sách. Đã dừng.')
-            self.baseline = {self.message_key(item) for item in self.mail.locator('.inbox .list .item').all()}
+                raise AppError('Trang mail trả về email đã được sử dụng trong danh sách. Đã dừng.')
+            self.baseline = {self.message_key(item) for item in self.mail.locator(self.provider.items).all()}
             self.advance('email_ready', 'email_ready', 'Đã lấy email và lưu phiên.', email=email)
 
         email = next(r for r in self.store.rows(row['batch_id']) if r['username'] == name)['email']
@@ -305,15 +380,11 @@ class BrowserAdapter:
         raise UserAction('Trạng thái trình duyệt cần đối chiếu trước khi tiếp tục.')
 
     def mailbox_address(self):
-        # mailtemp.vn renders the address as <span class=local> + <span class=domain>.
-        loc = self.mail.locator('.hero .address:not(.loading)')
-        return re.sub(r'\s+', '', loc.inner_text()).lower() if loc.count() else ''
+        return self.provider.address(self.mail)
 
-    @staticmethod
-    def message_key(item):
+    def message_key(self, item):
         # Stable across relative timestamp changes; never persist the OTP itself.
-        parts = [item.locator(sel).first.inner_text() if item.locator(sel).count() else '' for sel in ('.who', '.subject', '.code-cell')]
-        return hashlib.sha256('\n'.join(parts).encode()).hexdigest()
+        return hashlib.sha256('\n'.join(self.provider.key_parts(item)).encode()).hexdigest()
 
     def read_verification(self, email):
         deadline = time.monotonic() + MAIL_WAIT
@@ -323,17 +394,13 @@ class BrowserAdapter:
             current = self.mailbox_address()
             if current and current != email.lower():
                 raise MailboxError('Hộp thư hiện tại không khớp email đăng ký.')
-            candidates = [item for item in self.mail.locator('.inbox .list .item').all()
+            candidates = [item for item in self.mail.locator(self.provider.items).all()
                           if self.message_key(item) not in self.baseline
-                          and item.locator('.subject').inner_text().strip() == 'NetEase Games Account Email Verification']
+                          and self.provider.subject(item) == 'NetEase Games Account Email Verification']
             if len(candidates) > 1:
                 raise UserAction('Có nhiều thư xác minh mới; cần kiểm tra để tránh nhập nhầm mã.')
             if candidates:
-                candidates[0].click()
-                head = self.mail.locator('.reader .reader-head')
-                self.wait_for(lambda: head.locator('h2').is_visible() and not self.mail.locator('.reader .reader-body .empty').count(), 15, 'Không tải được nội dung thư xác minh.')
-                sender = head.locator('.meta').first.inner_text()
-                text = self.mail.locator('.reader').inner_text()
+                sender, text = self.provider.open(self.mail, candidates[0], lambda ready: self.wait_for(ready, 15, 'Không tải được nội dung thư xác minh.'))
                 for frame in self.mail.frames[1:]:
                     try:
                         frame_text = frame.locator('body').inner_text(timeout=1000)
@@ -345,12 +412,12 @@ class BrowserAdapter:
                 addresses = re.findall(r'[A-Za-z0-9._%+\-]+@([A-Za-z0-9.\-]+)', sender)
                 trusted = ('neteasegames.com', 'netease.com', 'easebar.com')
                 if not any(any(domain.lower() == host or domain.lower().endswith('.' + host) for host in trusted) for domain in addresses):
-                    raise UserAction('Không đọc được địa chỉ người gửi NetEase để xác minh thư. Kiểm tra thư trong mailtemp.vn rồi chọn Tiếp tục.')
+                    raise UserAction('Không đọc được địa chỉ người gửi NetEase để xác minh thư. Kiểm tra thư trong trang mail rồi chọn Tiếp tục.')
                 code = extract_code(text)
                 self.report('THÔNG TIN', 'Đã đọc thư xác minh phù hợp; mã được giữ kín.', self.name, 'Xác minh')
                 return code
             if time.monotonic() >= next_refresh:
-                refresh = self.mail.locator('.inbox button[aria-label="Làm mới hộp thư"]')
+                refresh = self.provider.refresh(self.mail)
                 if refresh.is_visible() and refresh.is_enabled():
                     self.check()
                     refresh.click()

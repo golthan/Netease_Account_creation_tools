@@ -29,7 +29,7 @@ class ManagementUI:
 
     def save_ui_settings(self):
         self.settings.update(geometry=self.root.geometry(), tab=self.tabs.index('current'),
-                             prefix=self.prefix.get(), auto_game=self.auto_game.get())
+                             prefix=self.prefix.get(), auto_game=self.auto_game.get(), mail_site=self.mail_site.get())
         save_preferences(self.directory, self.settings)
 
     def render_overview(self):

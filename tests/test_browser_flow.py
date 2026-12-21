@@ -35,7 +35,7 @@ async function finish() {
 '''
 
 
-def make_adapter(tmp_path, dead=0, broken_homes=0):
+def make_adapter(tmp_path, dead=0, broken_homes=0, site='mailtemp.vn', dead_host=''):
     state = {'mail_sent': False, 'creates': [], 'mailboxes': 0, 'homes': 0}
     def route(request_route):
         request = request_route.request
@@ -60,7 +60,7 @@ def make_adapter(tmp_path, dead=0, broken_homes=0):
             box = f'fixture{state["mailboxes"]}'
             body = (f'<section class="hero"><div class="address"><span class="local">{box}</span><span class="domain">@example.invalid</span></div></section>'
                     '<section class="inbox"><button aria-label="Làm mới hộp thư" onclick="location.reload()">refresh</button><div class="list">')
-            if state['mail_sent'] and state['mailboxes'] > dead:
+            if state['mail_sent'] and state['mailboxes'] > dead and host != dead_host:
                 body += ('<div class="item" onclick="document.querySelector(\'.reader\').innerHTML=document.getElementById(\'msg\').innerHTML">'
                          '<span class="who">NetEase Games</span><span class="when">vừa xong</span><span class="subject">NetEase Games Account Email Verification</span>'
                          '<span class="code-cell">024817</span></div>')
@@ -68,6 +68,15 @@ def make_adapter(tmp_path, dead=0, broken_homes=0):
                      '<template id="msg"><header class="reader-head"><h2>NetEase Games Account Email Verification</h2>'
                      '<div class="meta"><span><b>NetEase Games</b> &lt;test@neteasegames.com&gt;</span></div></header>'
                      '<div class="reader-body"><pre>Your verification code is: *024817*</pre></div></template>')
+        elif host == 'temp-mail.io':
+            address = f'<input id="email" value="fixture{state["mailboxes"]}@example.invalid">'
+            if '/message/' in path:
+                body = address + '<div data-qa="message-page"><h2 data-qa="message-subject">NetEase Games Account Email Verification</h2><p>Your verification code is: *024817*</p></div>'
+            else:
+                body = address + '<button onclick="location.reload()">refresh</button>'
+                if state['mail_sent'] and state['mailboxes'] > dead:
+                    body += ('<div data-qa="message" onclick="location.href=\'/en/message/one\'"><div data-qa="heading"><div title="NetEase Games &lt;test@neteasegames.com&gt;">NetEase Games</div></div>'
+                             '<span data-qa="message-subject">NetEase Games Account Email Verification</span><div class="message__body">Your verification code is: *024817*</div></div>')
         request_route.fulfill(status=200, body=body, content_type='text/html; charset=utf-8')
 
     class FixtureAdapter(BrowserAdapter):
@@ -82,11 +91,14 @@ def make_adapter(tmp_path, dead=0, broken_homes=0):
     mail = state
     store = Store(tmp_path)
     batch = store.reserve(165, 1)
-    return FixtureAdapter(tmp_path, store, lambda: None, lambda *args: None, headless=True), store, batch, state
+    adapter = FixtureAdapter(tmp_path, store, lambda: None, lambda *args: None, headless=True)
+    adapter.mail_site = site
+    return adapter, store, batch, state
 
 
-def test_browser_form_mail_verification_and_success(tmp_path):
-    adapter, store, batch, state = make_adapter(tmp_path)
+@pytest.mark.parametrize('site', ['mailtemp.vn', 'temp-mail.io'])
+def test_browser_form_mail_verification_and_success(tmp_path, site):
+    adapter, store, batch, state = make_adapter(tmp_path, site=site)
     try:
         evidence = adapter.run(store.rows(batch)[0], 'test-only-password')
         store.complete('botgolthan165', evidence)
@@ -158,6 +170,23 @@ def test_failed_netease_page_is_reopened_with_the_same_mailbox(tmp_path, broken_
             assert state['homes'] == browser.MAX_PAGE_OPENS and not state['creates']
             assert adapter.context.pages == [adapter.mail]
         assert state['mailboxes'] == 1
+    finally:
+        adapter.close()
+        store.close()
+
+
+def test_switching_mail_site_on_resume_takes_a_new_mailbox_from_that_site(tmp_path, monkeypatch):
+    monkeypatch.setattr(browser, 'MAIL_WAIT', 1)
+    monkeypatch.setattr(browser, 'MAX_MAILBOXES', 1)
+    adapter, store, batch, state = make_adapter(tmp_path, dead_host='mailtemp.vn')
+    try:
+        with pytest.raises(UserAction):
+            adapter.run(store.rows(batch)[0], 'test-only-password')
+        monkeypatch.setattr(browser, 'MAIL_WAIT', 30)
+        adapter.mail_site = 'temp-mail.io'
+        assert adapter.run(store.rows(batch)[0], 'test-only-password')
+        assert adapter.provider is browser.TempMailIO
+        assert state['creates'] == [{'name': 'botgolthan165', 'code': '024817', 'email': f'fixture{state["mailboxes"]}@example.invalid'}]
     finally:
         adapter.close()
         store.close()

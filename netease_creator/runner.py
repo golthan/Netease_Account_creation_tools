@@ -31,13 +31,13 @@ class Runner:
         self.events.put(('log', level, message, self.batch, username, step))
         self.events.put(('refresh',))
 
-    def submit(self, batch, password, reconcile=None):
+    def submit(self, batch, password, reconcile=None, mail_site='mailtemp.vn'):
         if self.active.is_set():
             raise AppError('Chương trình đang xử lý một tác vụ.')
         self.active.set()
         self.interrupt.clear()
         self.pause_after_current.clear()
-        self.commands.put(('run', batch, password, reconcile))
+        self.commands.put(('run', batch, password, reconcile, mail_site))
 
     def pause(self):
         self.pause_after_current.set()
@@ -56,12 +56,13 @@ class Runner:
                 command = self.commands.get()
                 if command[0] == 'close':
                     break
-                _, self.batch, password, reconcile = command
+                _, self.batch, password, reconcile, mail_site = command
                 started = time.monotonic()
                 self.current = self.step = ''
                 try:
                     if not self.adapter:
                         self.adapter = self.adapter_factory(self.store.root, self.store, self.checkpoint, self.report)
+                    self.adapter.mail_site = mail_site
                     self.store.sync_markdown()
                     self.checkpoint()
                     self.adapter.start()

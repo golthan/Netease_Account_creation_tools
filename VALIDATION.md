@@ -1,10 +1,10 @@
-# Kiểm thử phiên bản 0.4.4
+# Kiểm thử phiên bản 0.4.5
 
-Đã chạy thành công 39 bài kiểm thử trên Windows với Python 3.13. Bộ kiểm thử dùng dữ liệu tạm và các trang web mô phỏng.
+Đã chạy thành công 41 bài kiểm thử trên Windows với Python 3.13. Bộ kiểm thử dùng dữ liệu tạm và các trang web mô phỏng.
 
 | Nhóm | Nội dung |
 | --- | --- |
-| Đăng ký | Dải tên chính xác, trùng tên, biểu mẫu mô phỏng, mã xác minh, tự đổi mail, tự mở lại trang, dừng lỗi, khôi phục tiến độ |
+| Đăng ký | Dải tên chính xác, trùng tên, biểu mẫu mô phỏng, mã xác minh, hai trang mail tạm, tự đổi mail, tự mở lại trang, dừng lỗi, khôi phục tiến độ |
 | Dữ liệu | SQLite, Markdown, bảo toàn ghi chú, phát hiện chỉnh sửa ngoài, retry khi Windows tạm giữ file |
 | WWM | Xác nhận, bỏ qua, gặp lỗi, ghi chú, hoàn tác, ID cũ và mở lại dữ liệu |
 | Sao lưu | Snapshot SQLite, giữ 10 bản, ZIP hỏng, dữ liệu không hợp lệ, khôi phục sau gián đoạn |

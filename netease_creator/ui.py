@@ -11,6 +11,7 @@ from pathlib import Path
 from .core import AppError, InstanceLock, LogBuffer, Secrets, Store, app_directory, parse_range, local_time
 from .runner import Runner
 from .core import validate_prefix
+from .browser import MAIL_SITES
 from . import __version__
 from .management_ui import ManagementUI
 from .storage import finish_restore, apply_restore, cleanup_restore_stages, preferences
@@ -108,6 +109,13 @@ class Application(ManagementUI):
         self.inputs.append(ttk.Entry(box, textvariable=self.prefix, width=16))
         self.inputs[-1].pack(pady=(4, 0))
         ttk.Checkbutton(config, text='Hiện mật khẩu', variable=self.show_password, command=lambda: self.inputs[2].configure(show='' if self.show_password.get() else '•')).grid(row=0, column=4, sticky='w')
+        box = ttk.Frame(config)
+        box.grid(row=0, column=5, sticky='w', padx=(16, 0))
+        ttk.Label(box, text='Trang lấy mail').pack(anchor='w')
+        site = self.settings['mail_site']
+        self.mail_site = tk.StringVar(value=site if site in MAIL_SITES else 'mailtemp.vn')
+        self.mail_picker = ttk.Combobox(box, textvariable=self.mail_site, values=list(MAIL_SITES), state='readonly', width=14)
+        self.mail_picker.pack(pady=(4, 0))
         self.range_label = ttk.Label(config, foreground='#225ad6')
         self.range_label.grid(row=1, column=0, columnspan=4, sticky='w', pady=(10, 0))
         self.terms = ttk.Checkbutton(config, text='Tôi đã đọc và chấp nhận điều khoản / quyền riêng tư của NetEase cho đợt này.', variable=self.accepted)
@@ -244,7 +252,7 @@ class Application(ManagementUI):
             start, count = parse_range(self.start.get(), self.count.get())
             self.start.set(str(start))
             self.batch = self.store.reserve(start, count, self.prefix.get())
-            self.runner.submit(self.batch, password)
+            self.runner.submit(self.batch, password, mail_site=self.mail_site.get())
             self.set_busy(True)
             self.refresh()
         except Exception as exc:
@@ -255,7 +263,7 @@ class Application(ManagementUI):
             password = self.prepare()
             if not self.batch or not any(r['status'] != 'completed' for r in self.store.rows(self.batch)):
                 raise AppError('Không có đợt đang dừng để tiếp tục.')
-            self.runner.submit(self.batch, password)
+            self.runner.submit(self.batch, password, mail_site=self.mail_site.get())
             self.set_busy(True)
         except Exception as exc:
             self.show_error(exc)
@@ -407,6 +415,7 @@ class Application(ManagementUI):
         self.tab_changed()
         self.game_check.configure(state='disabled' if busy or self.store.demo else 'normal')
         self.batch_picker.configure(state='disabled' if busy else 'readonly')
+        self.mail_picker.configure(state='disabled' if busy else 'readonly')
         for label, button in self.buttons.items():
             enabled = busy if label in ('Tạm dừng', 'Dừng') else not busy
             button.configure(state='normal' if enabled else 'disabled')

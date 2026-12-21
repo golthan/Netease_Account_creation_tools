@@ -1,5 +1,9 @@
 # Lịch sử thay đổi
 
+## 0.4.5
+
+- Thêm ô Trang lấy mail ở tab Lập tài khoản để chọn mailtemp.vn hoặc temp-mail.io. Lựa chọn được lưu cho lần mở sau và áp dụng cho mail mới, kể cả khi bấm Tiếp tục một tài khoản đang chờ thư.
+
 ## 0.4.4
 
 - Tự mở lại trang NetEase bằng tab mới khi trang lỗi hoặc quá thời gian chờ do mạng, tối đa 4 lần mở, giữ nguyên mail đang dùng.
