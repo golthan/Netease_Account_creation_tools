@@ -63,7 +63,11 @@ class ManagementUI:
         ttk.Button(bar, text='Xuất CSV cho Excel', command=self.export_accounts).pack(side='left')
         ttk.Button(bar, text='Mở accounts.md', command=lambda: self.open_path(self.store.path)).pack(side='left', padx=8)
         ttk.Button(bar, text='Sao lưu ngay', command=self.backup_now).pack(side='left')
-        ttk.Label(body, text='Lịch sử các đợt đăng ký', font=('Segoe UI Semibold', 13)).pack(anchor='w', pady=(18, 6))
+        head = ttk.Frame(body)
+        head.pack(fill='x', pady=(18, 6))
+        ttk.Label(head, text='Lịch sử các đợt đăng ký', font=('Segoe UI Semibold', 13)).pack(side='left')
+        ttk.Button(head, text='Nhận bàn giao', command=self.receive_work).pack(side='right')
+        ttk.Button(head, text='Bàn giao đợt đã chọn', command=lambda: self.hand_over_work(batches.selection())).pack(side='right', padx=8)
         batches = self.make_tree(body, [('id', 'Đợt', 140), ('created', 'Thời gian', 170),
                                       ('done', 'Hoàn tất', 110), ('status', 'Trạng thái', 130)], height=4)
         for b in self.store.all_batches():
@@ -81,6 +85,56 @@ class ManagementUI:
         for event in self.store.activities():
             history.insert('', 'end', values=(local_time(event['at']), event['username'], event['action'],
                                              'Đã hoàn tác' if event['undone'] else 'Đã lưu'))
+
+    def hand_over_work(self, batches, path=None, include_done=False):
+        try:
+            if self.runner.active.is_set() or self.auto_stop or self.mode_changing:
+                raise AppError('Chờ tác vụ dừng rồi mới bàn giao.')
+            if not batches:
+                raise AppError('Chọn đợt trong bảng Lịch sử các đợt đăng ký trước khi bàn giao. Giữ Ctrl để chọn nhiều đợt.')
+            if path is None:
+                rows = [r for b in batches for r in self.store.rows(b)]
+                done = sum(r['status'] == 'completed' for r in rows)
+                sent = sum(r['status'] != 'completed' and r['submitted'] for r in rows)
+                left = len(rows) - done - sent
+                if left:
+                    message = f'{left} tài khoản chưa tạo sẽ chuyển hẳn sang file bàn giao và rời khỏi máy này. Email lấy dở bị bỏ; máy nhận sẽ lấy email mới.'
+                    if sent:
+                        message += f'\n\n{sent} tài khoản đã gửi đăng ký nhưng chưa rõ kết quả sẽ ở lại máy này để bạn đối chiếu.'
+                    if not messagebox.askokcancel('Bàn giao công việc', message, parent=self.root):
+                        return
+                if done:
+                    include_done = messagebox.askyesnocancel('Bàn giao công việc', f'Gửi kèm {done} tài khoản đã hoàn tất để máy kia làm tiếp Where Winds Meet?\n\nMáy này vẫn giữ một bản. File có email và ghi chú, không có mật khẩu.', parent=self.root)
+                    if include_done is None:
+                        return
+                path = filedialog.asksaveasfilename(parent=self.root, title='Lưu file bàn giao', defaultextension='.json',
+                                                    initialfile=f'ban-giao-{local_time()[:10]}.json', filetypes=[('File bàn giao', '*.json')])
+                if not path:
+                    return
+            moved, copied, kept = self.store.hand_over(set(batches), Path(path), include_done)
+            self.logs.append('THÀNH CÔNG', f'Đã bàn giao {moved} tài khoản chưa tạo' + (f' và gửi kèm {copied} tài khoản đã hoàn tất' if copied else '') + f' vào {Path(path).name}. Chỉ nhận file này trên một máy.')
+            if kept:
+                self.logs.append('CẢNH BÁO', 'Ở lại máy này để đối chiếu: ' + ', '.join(kept))
+            self.accounts_changed()
+        except Exception as exc:
+            self.show_error(exc)
+
+    def receive_work(self, path=None):
+        try:
+            if self.runner.active.is_set() or self.auto_stop or self.mode_changing:
+                raise AppError('Chờ tác vụ dừng rồi mới nhận bàn giao.')
+            path = path or filedialog.askopenfilename(parent=self.root, title='Chọn file bàn giao', filetypes=[('File bàn giao', '*.json')])
+            if not path:
+                return
+            planned, done, skipped = self.store.receive_handover(Path(path))
+            message = f'Đã nhận {planned} tài khoản chưa tạo và {done} tài khoản đã hoàn tất.' + (f' Bỏ qua {skipped} tài khoản đã có trên máy này.' if skipped else '')
+            self.logs.append('THÀNH CÔNG', message)
+            self.batch = ''  # show the newest unfinished batch, normally the one just received
+            self.accounts_changed()
+            if not self.smoke:
+                messagebox.showinfo('Nhận bàn giao', message + '\n\nNhập mật khẩu dùng chung ở tab Lập tài khoản, chọn đợt rồi bấm Tiếp tục.', parent=self.root)
+        except Exception as exc:
+            self.show_error(exc)
 
     @staticmethod
     def make_tree(parent, columns, height=6):
@@ -301,7 +355,7 @@ class ManagementUI:
                     self.logs.append('THÀNH CÔNG', 'Đã vào tới màn hình tải sau Enter Jianghu và tắt game.', '', name)
                     self.wwm_change('confirmed', name=name)
                     if not stop.is_set() and not self.shutting_down and self.current_name.get():
-                        self.root.after(3000, self.auto_play)
+                        self.root.after(1000, self.auto_play)
                     return
             except queue.Empty:
                 pass

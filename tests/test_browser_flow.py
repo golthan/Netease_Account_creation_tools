@@ -36,9 +36,10 @@ async function finish() {
 '''
 
 
-def make_adapter(tmp_path, dead=0, broken_homes=0, site='mailtemp.vn', dead_host='', slow=0):
-    state = {'mail_sent': False, 'creates': [], 'mailboxes': 0, 'homes': 0, 'sends': 0}
-    def route(request_route):
+def make_adapter(tmp_path, dead=0, broken_homes=0, site='mailtemp.vn', dead_host='', slow=0, offline=0):
+    state = {'creates': [], 'mailboxes': 0, 'homes': 0, 'sends': 0, 'mail_loads': 0}
+    def route(request_route, box_state):
+        number = box_state['number']
         request = request_route.request
         host = urlparse(request.url).hostname
         path = urlparse(request.url).path
@@ -53,16 +54,19 @@ def make_adapter(tmp_path, dead=0, broken_homes=0, site='mailtemp.vn', dead_host
                 body = REGISTER
             elif path == '/api/send-code':
                 state['sends'] += 1
-                state['mail_sent'] = state['sends'] > slow
-                body = '{}' if state['mail_sent'] else '{"slow":1}'
+                box_state['mail_sent'] = state['sends'] > slow
+                body = '{}' if box_state['mail_sent'] else '{"slow":1}'
             elif path == '/api/create':
                 state['creates'].append(json.loads(request.post_data))
                 body = '{}'
         elif host == 'mailtemp.vn':
-            box = f'fixture{state["mailboxes"]}'
+            state['mail_loads'] += 1
+            if state['mail_loads'] <= offline:
+                return request_route.abort('internetdisconnected')
+            box = f'fixture{number}'
             body = (f'<section class="hero"><div class="address"><span class="local">{box}</span><span class="domain">@example.invalid</span></div></section>'
                     '<section class="inbox"><button aria-label="Làm mới hộp thư" onclick="location.reload()">refresh</button><div class="list">')
-            if state['mail_sent'] and state['mailboxes'] > dead and host != dead_host:
+            if box_state['mail_sent'] and number > dead and host != dead_host:
                 body += ('<div class="item" onclick="document.querySelector(\'.reader\').innerHTML=document.getElementById(\'msg\').innerHTML">'
                          '<span class="who">NetEase Games</span><span class="when">vừa xong</span><span class="subject">NetEase Games Account Email Verification</span>'
                          '<span class="code-cell">024817</span></div>')
@@ -71,24 +75,25 @@ def make_adapter(tmp_path, dead=0, broken_homes=0, site='mailtemp.vn', dead_host
                      '<div class="meta"><span><b>NetEase Games</b> &lt;test@neteasegames.com&gt;</span></div></header>'
                      '<div class="reader-body"><pre>Your verification code is: *024817*</pre></div></template>')
         elif host == 'temp-mail.io':
-            address = f'<input id="email" value="fixture{state["mailboxes"]}@example.invalid">'
+            address = f'<input id="email" value="fixture{number}@example.invalid">'
             if '/message/' in path:
                 body = address + '<div data-qa="message-page"><h2 data-qa="message-subject">NetEase Games Account Email Verification</h2><p>Your verification code is: *024817*</p></div>'
             else:
                 body = address + '<button onclick="location.reload()">refresh</button>'
-                if state['mail_sent'] and state['mailboxes'] > dead:
+                if box_state['mail_sent'] and number > dead:
                     body += ('<div data-qa="message" onclick="location.href=\'/en/message/one\'"><div data-qa="heading"><div title="NetEase Games &lt;test@neteasegames.com&gt;">NetEase Games</div></div>'
                              '<span data-qa="message-subject">NetEase Games Account Email Verification</span><div class="message__body">Your verification code is: *024817*</div></div>')
         request_route.fulfill(status=200, body=body, content_type='text/html; charset=utf-8')
 
     class FixtureAdapter(BrowserAdapter):
-        def create_context(self, state=None):
-            super().create_context(state)
+        def new_context(self, state=None):
+            context = super().new_context(state)
             mail['mailboxes'] += 1
-            mail['mail_sent'] = False
+            box_state = {'number': mail['mailboxes'], 'mail_sent': False}
             if broken_homes:
-                self.context.set_default_timeout(1500)
-            self.context.route('**/*', route)
+                context.set_default_timeout(1500)
+            context.route('**/*', lambda request_route: route(request_route, box_state))
+            return context
 
     mail = state
     store = Store(tmp_path)
@@ -160,7 +165,8 @@ def test_mailbox_attempts_are_limited_and_resume_after_restart_uses_a_new_one(tm
 
 
 @pytest.mark.parametrize('broken_homes', [2, 99])
-def test_failed_netease_page_is_reopened_with_the_same_mailbox(tmp_path, broken_homes):
+def test_failed_netease_page_is_reopened_with_the_same_mailbox(tmp_path, monkeypatch, broken_homes):
+    monkeypatch.setattr(browser, 'RETRY_PAUSE', .1)
     adapter, store, batch, state = make_adapter(tmp_path, broken_homes=broken_homes)
     try:
         if broken_homes == 2:
@@ -214,6 +220,83 @@ def test_deleted_then_recreated_name_starts_from_a_new_mailbox(tmp_path, monkeyp
         batch = store.reserve(165, 1)
         assert adapter.run(store.rows(batch)[0], 'test-only-password')
         assert state['creates'] == [{'name': 'botgolthan165', 'code': '024817', 'email': 'fixture2@example.invalid'}]
+    finally:
+        adapter.close()
+        store.close()
+
+
+@pytest.mark.parametrize('offline', [2, 99])
+def test_offline_mail_page_is_retried_without_stopping_the_batch(tmp_path, monkeypatch, offline):
+    monkeypatch.setattr(browser, 'RETRY_PAUSE', .1)
+    adapter, store, batch, state = make_adapter(tmp_path, offline=offline)
+    try:
+        if offline == 2:
+            assert adapter.run(store.rows(batch)[0], 'test-only-password')
+            assert len(state['creates']) == 1
+        else:
+            with pytest.raises(UserAction, match='ERR_INTERNET_DISCONNECTED.*Kiểm tra mạng'):
+                adapter.run(store.rows(batch)[0], 'test-only-password')
+            assert state['mail_loads'] == browser.MAX_NETWORK_RETRIES + 1 and not state['creates']
+    finally:
+        adapter.close()
+        store.close()
+
+
+def test_connection_error_after_submitting_is_never_retried(tmp_path, monkeypatch):
+    from playwright.sync_api import Error
+    adapter, store, batch, state = make_adapter(tmp_path)
+    calls = []
+    def dropped(row, password):
+        calls.append(row)
+        adapter.start()
+        adapter.stage = 'final_submitted'
+        raise Error('net::ERR_NETWORK_CHANGED')
+    monkeypatch.setattr(adapter, 'register', dropped)
+    try:
+        with pytest.raises(Error):
+            adapter.run(store.rows(batch)[0], 'test-only-password')
+        assert len(calls) == 1
+    finally:
+        adapter.close()
+        store.close()
+
+
+@pytest.mark.parametrize('site', ['mailtemp.vn', 'temp-mail.io'])
+def test_next_account_uses_the_form_prepared_while_waiting_for_mail(tmp_path, site):
+    adapter, store, batch, state = make_adapter(tmp_path, site=site)
+    second = store.reserve(166, 1)
+    try:
+        adapter.expect_next = True
+        assert adapter.run(store.rows(batch)[0], 'test-only-password')
+        assert adapter.spare and state['mailboxes'] == 2 and len(state['creates']) == 1
+        # The last account of a batch still takes the prepared form but prepares no further one.
+        adapter.expect_next = False
+        homes = state['homes']
+        assert adapter.run(store.rows(second)[0], 'test-only-password')
+        assert state['creates'][1] == {'name': 'botgolthan166', 'code': '024817', 'email': 'fixture2@example.invalid'}
+        assert state['homes'] == homes and not adapter.spare and len(adapter.browser.contexts) == 1
+    finally:
+        adapter.close()
+        store.close()
+
+
+def test_broken_or_unready_spare_falls_back_to_a_normal_start(tmp_path, monkeypatch):
+    monkeypatch.setattr(browser, 'SPARE_LOAD', 1)
+    adapter, store, batch, state = make_adapter(tmp_path)
+    second = store.reserve(166, 1)
+    try:
+        adapter.expect_next = True
+        assert adapter.run(store.rows(batch)[0], 'test-only-password')
+        # A server error in the prepared window is not an error of the account being registered.
+        class Refused:
+            url, status = 'https://mailtemp.vn/', 503
+            class request:
+                resource_type = 'document'
+        adapter.response(Refused, adapter.spare['context'])
+        assert adapter.spare['failed'] and not adapter.network_error
+        adapter.expect_next = False
+        assert adapter.run(store.rows(second)[0], 'test-only-password')
+        assert state['creates'][1]['email'] == 'fixture3@example.invalid' and len(adapter.browser.contexts) == 1
     finally:
         adapter.close()
         store.close()

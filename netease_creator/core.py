@@ -206,6 +206,7 @@ class Store(ManagementStore):
                 error TEXT NOT NULL DEFAULT '', evidence TEXT NOT NULL DEFAULT '',
                 submitted INTEGER NOT NULL DEFAULT 0);
             CREATE TABLE IF NOT EXISTS imported_names (username TEXT PRIMARY KEY);
+            CREATE TABLE IF NOT EXISTS handed_over (username TEXT PRIMARY KEY);
             CREATE TABLE IF NOT EXISTS game_ids (
                 username TEXT PRIMARY KEY REFERENCES accounts(username), game_id TEXT UNIQUE NOT NULL);
             CREATE TABLE IF NOT EXISTS jianghu_confirmations (
@@ -355,7 +356,7 @@ class Store(ManagementStore):
         with self.guard:
             self.sync_markdown()
             names = [f'{prefix}{i}' for i in range(start, start + count)]
-            occupied = {r[0].lower() for r in self.db.execute('SELECT username FROM accounts UNION SELECT username FROM imported_names')}
+            occupied = {r[0].lower() for r in self.db.execute('SELECT username FROM accounts UNION SELECT username FROM imported_names UNION SELECT username FROM handed_over')}
             conflicts = [name for name in names if name.lower() in occupied]
             if conflicts:
                 raise AppError('Dải bị trùng: ' + ', '.join(conflicts[:10]))
@@ -434,7 +435,7 @@ class Store(ManagementStore):
         with self.guard:
             indices = [n for name, n in self.db.execute('SELECT username, sequence FROM accounts')
                        if name.lower() == prefix.lower() + str(n)]
-            indices += [int(name[len(prefix):]) for name, in self.db.execute('SELECT username FROM imported_names')
+            indices += [int(name[len(prefix):]) for name, in self.db.execute('SELECT username FROM imported_names UNION SELECT username FROM handed_over')
                         if name.lower().startswith(prefix.lower()) and name[len(prefix):].isdigit()]
             return max(indices) + 1 if indices else 165
 

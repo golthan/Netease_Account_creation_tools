@@ -40,18 +40,31 @@ def test_flow_follows_the_recorded_login():
     assert flow.step('menu', 8) is None  # the privacy dialog may still appear
     assert flow.step('privacy', 9) == 'agree'
     assert flow.step('menu', 11) is None
-    assert flow.step('menu', 15) == 'start'
+    assert flow.step('menu', 12) == 'start'
+    assert flow.step('menu', 14) is None  # Start is still fading: do not press it again at once
     assert [flow.step(s, 20 + i) for i, s in enumerate(['setup', 'setup_next'] * 4)] == ['option', 'next'] * 4
     assert flow.step('setup_next', 30) is None  # Enter Jianghu is fading out: never click it twice
     assert flow.step('loading', 40) == 'done'
 
 
-def test_flow_waits_ten_seconds_for_the_privacy_dialog_after_login():
+def test_flow_waits_for_the_privacy_dialog_after_login():
     flow = LoginFlow()
     assert flow.step('login_form', 0) == 'login'
     assert flow.step('menu', 3) is None
-    assert flow.step('menu', 12) is None
-    assert flow.step('menu', 13) == 'start'
+    assert flow.step('menu', 14.5) is None  # it opens ~11 s after the menu returns
+    assert flow.step('menu', 15) == 'start'
+
+
+def test_flow_never_clicks_a_mode_screen_twice_while_it_changes():
+    flow = LoginFlow()
+    assert flow.step('login_form', 0) == 'login'
+    assert flow.step('setup', 20) == 'option'
+    assert flow.step('setup', 20.5) is None
+    assert flow.step('setup_next', 20.8) == 'next'
+    assert flow.step('setup_next', 21.3) is None  # fading out
+    assert flow.step('setup', 21.6) == 'option'
+    assert flow.step('setup', 23.2) == 'option'  # the click was lost: try again
+    assert flow.nexts == 1
 
 
 def test_detect_resume_when_the_menu_button_is_not_start():

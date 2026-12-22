@@ -68,7 +68,9 @@ class Runner:
                     self.adapter.start()
                     self.store.set_batch(self.batch, 'running')
                     self.report('THÔNG TIN', 'Bắt đầu / tiếp tục đợt; xử lý tuần tự và dừng khi có lỗi.')
-                    for row in self.store.rows(self.batch):
+                    rows = self.store.rows(self.batch)
+                    last = next((r['username'] for r in reversed(rows) if r['status'] != 'completed'), '')
+                    for row in rows:
                         if row['status'] == 'completed':
                             continue
                         self.current = row['username']
@@ -77,6 +79,7 @@ class Runner:
                         self.report('THÔNG TIN', 'Đang xử lý tài khoản.', self.current, self.step)
                         if reconcile and reconcile != self.current:
                             raise AppError('Cần xử lý tài khoản chưa hoàn tất đầu tiên của đợt trước.')
+                        self.adapter.expect_next = not reconcile and self.current != last
                         evidence = self.adapter.reconcile(row, password) if reconcile else self.adapter.run(row, password)
                         if not self.store.demo:
                             self.store.save_account_password(self.current, password)
@@ -110,6 +113,8 @@ class Runner:
                         self.events.put(('error', safe))
                 finally:
                     password = ''
+                    if self.adapter:
+                        self.adapter.drop_spare()
                     self.active.clear()
                     self.events.put(('idle',))
         finally:

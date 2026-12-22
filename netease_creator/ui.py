@@ -380,17 +380,21 @@ class Application(ManagementUI):
                 return
             self.store.delete_accounts(names)
             self.logs.append('THÔNG TIN', f'Đã xóa {len(names)} tài khoản; bản sao lưu nằm trong thư mục backups.', self.batch)
-            if not self.store.rows(self.batch):
-                unfinished = self.store.unfinished()
-                self.batch = unfinished[0]['id'] if unfinished else ''
-            self.start.set(str(self.store.suggested_start(self.prefix.get())))
-            self.error_label.configure(text='')
-            self.ensure_current()
-            self.sync_current_display()
-            self.refresh()
-            self.render_logs()
+            self.accounts_changed()
         except Exception as exc:
             self.show_error(exc)
+
+    def accounts_changed(self):
+        """Redraw after accounts were added to or removed from the store."""
+        if not self.batch or not self.store.rows(self.batch):
+            unfinished = self.store.unfinished()
+            self.batch = unfinished[0]['id'] if unfinished else ''
+        self.start.set(str(self.store.suggested_start(self.prefix.get())))
+        self.error_label.configure(text='')
+        self.ensure_current()
+        self.sync_current_display()
+        self.refresh()
+        self.render_logs()
 
     def launch_game(self):
         if self.store.demo or self.shutting_down:

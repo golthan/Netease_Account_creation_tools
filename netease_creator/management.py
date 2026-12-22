@@ -4,9 +4,13 @@ import hashlib
 import io
 import json
 import html
+import re
+from datetime import datetime
 
 STATES = {'pending': 'Chưa xác nhận', 'confirmed': 'Đã xác nhận',
           'skipped': 'Tạm bỏ qua', 'error': 'Gặp lỗi'}
+
+HANDOVER = 'netease-handover-1'
 
 
 class ManagementStore:
@@ -122,21 +126,23 @@ class ManagementStore:
                 MAX(a.username) AS last_name, SUM(a.status='completed') AS done FROM batches b
                 JOIN accounts a ON a.batch_id=b.id GROUP BY b.id ORDER BY b.created_at DESC''')]
 
-    def delete_accounts(self, usernames):
-        """Forget accounts locally, after a backup. Names already sent to NetEase stay reserved so they are not registered twice."""
+    def delete_accounts(self, usernames, handed_over=False):
+        """Forget accounts locally, after a backup. Names already sent to NetEase or handed over stay reserved so they are not registered twice."""
         from .core import AppError
         from .storage import backup
         with self.guard:
             rows = [r for r in self.rows() if r['username'] in set(usernames)]
             if not rows:
                 raise AppError('Chưa chọn tài khoản để xóa.')
-            backup(self, 'before-delete')
+            backup(self, 'before-handover' if handed_over else 'before-delete')
             names = [(r['username'],) for r in rows]
             with self.db:
                 for table in ('jianghu_confirmations', 'game_ids', 'manual_wwm', 'account_details', 'errors', 'activity', 'imported_names', 'accounts'):
                     self.db.executemany(f'DELETE FROM {table} WHERE username=?', names)
                 self.db.executemany('INSERT INTO imported_names VALUES (?)',
                                     [(r['username'],) for r in rows if r['submitted'] or r['status'] == 'completed'])
+                if handed_over:
+                    self.db.executemany('INSERT OR IGNORE INTO handed_over VALUES (?)', names)
                 for batch in {r['batch_id'] for r in rows}:
                     left = self.rows(batch)
                     if not left:
@@ -150,6 +156,101 @@ class ManagementStore:
                 for secret in ('session_' + name, self.password_key(name)):
                     (self.root / '.state' / f'{secret}.bin').unlink(missing_ok=True)
             return len(rows)
+
+    def hand_over(self, batches, path, include_done=False):
+        """Move the never-submitted accounts of these batches into a file for another computer.
+
+        Their mailbox and browser session are dropped: the other computer starts each name with a new email.
+        Accounts already sent to NetEase stay here, where their session can still be checked.
+        """
+        from .core import AppError, atomic_write, utc_now
+        if self.demo:
+            raise AppError('Chuyển về dữ liệu thật để bàn giao.')
+        with self.guard:
+            rows = [r for r in self.managed_accounts() if r['batch_id'] in batches]
+            raw = {r['username']: r for r in self.rows()}
+            moved = [r['username'] for r in rows if r['registration_status'] != 'completed' and not raw[r['username']]['submitted']]
+            kept = [r['username'] for r in rows if r['registration_status'] != 'completed' and raw[r['username']]['submitted']]
+            done = [r for r in rows if r['registration_status'] == 'completed'] if include_done else []
+            if not moved and not done:
+                raise AppError('Đợt đã chọn không còn tài khoản nào để bàn giao.')
+            data = {'format': HANDOVER, 'created_at': utc_now(), 'reserved': kept,
+                    'planned': [{'username': n, 'sequence': raw[n]['sequence'], 'batch': raw[n]['batch_id']} for n in moved],
+                    'completed': [{'username': r['username'], 'sequence': raw[r['username']]['sequence'], 'batch': r['batch_id'],
+                                   'email': r['email'], 'created_at': r['created_at'], 'state': r['state'],
+                                   'note': html.unescape(r['note']), 'confirmed_at': r['confirmed_at']} for r in done]}
+            # The file must exist before the accounts leave this computer.
+            atomic_write(path, json.dumps(data, ensure_ascii=False, indent=1).encode('utf-8'))
+            if moved:
+                try:
+                    self.delete_accounts(moved, handed_over=True)
+                except Exception:
+                    path.unlink(missing_ok=True)
+                    raise
+            return len(moved), len(done), kept
+
+    def receive_handover(self, path):
+        """Add a hand-over file to this computer. Names or emails already known here are skipped, never overwritten."""
+        from .core import AppError, utc_now, cell
+        from .storage import backup
+        if self.demo:
+            raise AppError('Chuyển về dữ liệu thật để nhận bàn giao.')
+        try:
+            data = json.loads(path.read_text(encoding='utf-8'))
+            if data['format'] != HANDOVER:
+                raise ValueError
+            planned, done, reserved = data['planned'], data['completed'], data['reserved']
+            for r in planned + done:
+                if (not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]*[0-9]', r['username']) or type(r['sequence']) is not int
+                        or not 0 <= r['sequence'] < 2**63 or not re.fullmatch(r'[^|<>&\r\n]{1,64}', r['batch'])):
+                    raise ValueError
+            for r in done:
+                datetime.fromisoformat(r['created_at'])
+                if r['confirmed_at']:
+                    datetime.fromisoformat(r['confirmed_at'])
+                if r['state'] not in STATES or not isinstance(r['note'], str) or not isinstance(r['email'], (str, type(None))):
+                    raise ValueError
+            if not all(re.fullmatch(r'[A-Za-z][A-Za-z0-9_]*[0-9]', n) for n in reserved):
+                raise ValueError
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            raise AppError('File bàn giao không đọc được hoặc không hợp lệ. Chưa thay đổi dữ liệu.') from exc
+        with self.guard:
+            names = {r['username'].lower() for r in self.rows()}
+            used = {r[0].lower() for r in self.db.execute('SELECT username FROM imported_names')}
+            emails = {r['email'] for r in self.rows() if r['email']}
+            added = {'planned': [], 'completed': []}
+            for kind, items in (('completed', done), ('planned', planned)):
+                for r in items:
+                    name, email = r['username'].lower(), r.get('email')
+                    # A finished account is a fact and may replace a bare reservation; a plan must never reuse a used name.
+                    if name in names or (kind == 'planned' and name in used) or (email and email in emails):
+                        continue
+                    names.add(name)
+                    emails.add(email)
+                    added[kind].append(r)
+            skipped = len(planned) + len(done) - sum(map(len, added.values()))
+            if not any(added.values()):
+                raise AppError('Mọi tài khoản trong file bàn giao đã có trên máy này. Không có gì để nhận thêm.')
+            backup(self, 'before-receive')
+            now = utc_now()
+            with self.db:
+                for batch in {r['batch'] for items in added.values() for r in items}:
+                    self.db.execute("INSERT OR IGNORE INTO batches VALUES (?,?,0,'stopped',?)", (batch, min(r['sequence'] for items in added.values() for r in items if r['batch'] == batch), now))
+                for r in added['planned']:
+                    self.db.execute("INSERT INTO accounts(username,sequence,batch_id,status,updated_at) VALUES (?,?,?,'planned',?)", (r['username'], r['sequence'], r['batch'], now))
+                for r in added['completed']:
+                    self.db.execute("INSERT INTO accounts(username,sequence,batch_id,email,status,step,created_at,updated_at,submitted) VALUES (?,?,?,?,'completed','Nhận bàn giao',?,?,1)",
+                                    (r['username'], r['sequence'], r['batch'], r['email'], r['created_at'], now))
+                    self.db.execute('INSERT INTO account_details VALUES (?,?,?,?,?)', (r['username'], r['state'], cell(r['note']), now, r['confirmed_at']))
+                for r in added['planned'] + added['completed']:
+                    self.db.execute('DELETE FROM handed_over WHERE username=? COLLATE NOCASE', (r['username'],))
+                self.db.executemany('INSERT OR IGNORE INTO imported_names VALUES (?)', [(n,) for n in reserved if n.lower() not in names])
+                for batch in {r['batch'] for items in added.values() for r in items}:
+                    rows = self.rows(batch)
+                    self.db.execute('UPDATE batches SET count=?, status=? WHERE id=?',
+                                    (len(rows), 'completed' if all(r['status'] == 'completed' for r in rows) else 'stopped', batch))
+                self.sync_markdown()
+            return len(added['planned']), len(added['completed']), skipped
 
     def export_csv(self, path):
         from .core import atomic_write

@@ -138,6 +138,17 @@ def test_wwm_mini_restore_and_demo_password_isolation(tmp_path):
     app.tabs.select(app.game_tab)
     root.update()
     assert app.current_name.get() == 'botgolthan165'
+    # Same-second fixture batches have no order, so close the finished one as the runner would.
+    app.store.set_batch(app.store.unfinished()[0]['id'], 'completed')
+    work = app.store.reserve(170, 2)
+    app.tabs.select(app.overview_tab)
+    app.hand_over_work((work,), tmp_path / 'work.json')
+    assert work not in {b['id'] for b in app.store.all_batches()} and app.start.get() == '172'
+    app.receive_work(tmp_path / 'work.json')
+    assert app.batch == work and len(app.table.get_children()) == 2
+    app.store.delete_accounts(['botgolthan170', 'botgolthan171'])
+    app.tabs.select(app.game_tab)
+    root.update()
     archive = backup(app.store)
     app.open_mini()
     app.wwm_change('skipped')

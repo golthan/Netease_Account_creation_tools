@@ -1,5 +1,12 @@
 # Lịch sử thay đổi
 
+## 0.5.4
+
+- Tạo tài khoản nhanh hơn: trong lúc chờ mã của tài khoản hiện tại, chương trình mở sẵn hộp mail và form trống cho tài khoản kế tiếp (chưa điền, chưa gửi gì).
+- Mạng chập chờn khi mở trang mail (Lỗi Error ở bước Email) hoặc ở bước khác trước khi gửi đăng ký không còn dừng cả đợt: tự thử lại với mail mới, tối đa 6 lần, chờ lâu dần. Trang NetEase được mở lại tối đa 6 lần thay vì 4. Sau khi đã gửi đăng ký thì vẫn không tự thử lại.
+- Tự vào game nhanh hơn: bỏ các quãng nghỉ thừa sau mỗi lần bấm chọn chế độ, đồng ý điều khoản và giữa hai tài khoản. Chờ popup điều khoản 12 giây thay vì 10 vì popup thường hiện ở khoảng giây 11.
+- Bàn giao công việc giữa hai máy ở tab Tổng quan: Bàn giao đợt đã chọn chuyển các tài khoản chưa tạo sang một file, Nhận bàn giao nạp file đó ở máy kia. Email lấy dở bị bỏ và tên được giữ chỗ ở máy cũ nên hai máy không tạo trùng. Có thể gửi kèm tài khoản đã hoàn tất để làm tiếp Where Winds Meet.
+
 ## 0.5.3
 
 - Tab Lập tài khoản có thêm nút Xóa đã chọn và Xóa phần dang dở của đợt. Chương trình hỏi lại và tự sao lưu trước khi xóa; tên đã gửi đăng ký vẫn được giữ chỗ để không đăng ký trùng.

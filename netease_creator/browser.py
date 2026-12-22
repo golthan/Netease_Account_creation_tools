@@ -15,8 +15,12 @@ from .core import AppError, UserAction, Secrets, app_directory
 ACCOUNT_URL = 'https://account.wherewindsmeetgame.com/page/account-management/wherewindsmeet/home'
 MAIL_WAIT = 180
 MAX_MAILBOXES = 3
-MAX_PAGE_OPENS = 4
+MAX_PAGE_OPENS = 6
+MAX_NETWORK_RETRIES = 6
+RETRY_PAUSE = 3  # seconds, multiplied by the attempt number
 MAX_SLOW_POPUPS = 5
+SPARE_LOAD = 15  # seconds a prepared form may take before the normal path is used
+SPARE_LIFE = 180  # seconds a prepared mailbox stays usable
 
 
 class MailboxError(UserAction):
@@ -126,6 +130,8 @@ class BrowserAdapter:
         self.baseline = set()
         self.mail_site = 'mailtemp.vn'  # set by the runner from the UI choice
         self.provider = MailTempVN
+        self.spare = None  # mailbox and empty form opened ahead for the next account
+        self.expect_next = False  # set by the runner while more accounts follow
 
     def start(self):
         if self.browser:
@@ -140,10 +146,13 @@ class BrowserAdapter:
             self.pw = None
             raise AppError('Không khởi động được trình duyệt đi kèm. Hãy kiểm tra gói chương trình và quyền chạy.') from None
 
-    def response(self, response):
+    def response(self, response, context=None):
         host = urlparse(response.url).hostname or ''
         relevant = host == 'passport.mpsdk.easebar.com' or any(host == h or host.endswith('.' + h) for site in MAIL_SITES.values() for h in site.hosts)
         if relevant and response.request.resource_type in ('xhr', 'fetch', 'document') and response.status in (403, 429, 500, 502, 503, 504):
+            if self.spare and self.spare['context'] is context:
+                self.spare['failed'] = True  # must not interrupt the account being registered now
+                return
             self.network_error = f'Dịch vụ {host} trả HTTP {response.status}. Đã dừng; không tự gửi lại.'
 
     def check(self):
@@ -200,6 +209,11 @@ class BrowserAdapter:
             else:
                 time.sleep(.2)
 
+    def pause(self, seconds):
+        """Wait while still honouring Stop."""
+        end = time.monotonic() + seconds
+        self.wait_for(lambda: time.monotonic() >= end, seconds + 60, '')
+
     def save_session(self):
         if self.context:
             payload = {'state': self.context.storage_state(), 'stage': self.stage,
@@ -217,11 +231,76 @@ class BrowserAdapter:
     def create_context(self, state=None):
         if self.context:
             self.context.close()
-        self.context = self.browser.new_context(locale='en-US', storage_state=state, viewport={'width': 1100, 'height': 820})
-        self.context.set_default_timeout(8000)
-        self.context.set_default_navigation_timeout(25000)
-        self.context.on('response', self.response)
+        self.context = self.new_context(state)
         self.page = self.mail = None
+
+    def new_context(self, state=None):
+        context = self.browser.new_context(locale='en-US', storage_state=state, viewport={'width': 1100, 'height': 820})
+        context.set_default_timeout(8000)
+        context.set_default_navigation_timeout(25000)
+        context.on('response', lambda response: self.response(response, context))
+        return context
+
+    def prepare_next(self):
+        """Open the next mailbox and empty form a step at a time while the current account waits. Never fills or sends anything."""
+        from playwright.sync_api import Error as BrowserError
+        if (self.spare['failed'] or self.spare['ready']) if self.spare else not self.expect_next:
+            return
+        try:
+            if not self.spare:
+                self.spare = {'context': None, 'site': self.mail_site, 'born': time.monotonic(), 'clicked': False, 'registered': False, 'ready': False, 'failed': False}
+                context = self.spare['context'] = self.new_context()
+                for url in (MAIL_SITES[self.mail_site].url, ACCOUNT_URL):
+                    # Unlike goto, this does not hold up the current account while the page loads.
+                    context.new_page().evaluate('url => { location.href = url }', url)
+                return
+            spare, pages = self.spare, self.spare['context'].pages
+            if len(pages) == 2 and not spare['clicked']:
+                icon = pages[1].get_by_alt_text('nt_passport', exact=True)
+                if icon.is_visible():
+                    spare['clicked'] = True
+                    icon.click(timeout=1000, no_wait_after=True)
+            elif len(pages) == 3 and not spare['registered']:
+                register = pages[2].get_by_text('Register', exact=True)
+                if register.is_visible():
+                    spare['registered'] = True
+                    register.click(timeout=1000, no_wait_after=True)
+            elif len(pages) == 3:
+                spare['ready'] = pages[2].locator('input[name="email"]').is_visible() and '@' in MAIL_SITES[spare['site']].address(pages[0])
+        except BrowserError:
+            pass  # still loading; a spare that never gets ready is dropped by take_spare
+
+    def take_spare(self):
+        """Use the prepared mailbox and form for this account. False means open them the normal way."""
+        from playwright.sync_api import Error as BrowserError
+        spare = self.spare
+        if not spare or not spare['context'] or spare['site'] != self.mail_site:
+            self.drop_spare()
+            return False
+        while not spare['ready'] and not spare['failed'] and time.monotonic() - spare['born'] < SPARE_LOAD:
+            self.check()
+            self.prepare_next()
+            try:
+                # Waiting on the page itself is what lets Playwright notice the popup.
+                spare['context'].pages[0].wait_for_timeout(100)
+            except (BrowserError, IndexError):
+                spare['failed'] = True  # its window was closed
+        pages = spare['context'].pages
+        if not spare['ready'] or spare['failed'] or len(pages) != 3 or time.monotonic() - spare['born'] > SPARE_LIFE:
+            self.drop_spare()
+            return False
+        self.spare = None
+        self.context.close()
+        self.context, self.mail, self.page = spare['context'], pages[0], pages[2]
+        return True
+
+    def drop_spare(self):
+        spare, self.spare = self.spare, None
+        if spare and spare['context']:
+            try:
+                spare['context'].close()
+            except Exception:
+                pass  # the browser is already gone
 
     @contextmanager
     def form_action(self, label):
@@ -287,8 +366,7 @@ class BrowserAdapter:
                         tab.close()
             if attempt < MAX_PAGE_OPENS:
                 self.report('CẢNH BÁO', f'Trang NetEase không tải được. Mở lại tab mới (lần {attempt + 1}/{MAX_PAGE_OPENS}).', self.name, 'Mở lại trang')
-                pause = time.monotonic() + 2 * attempt
-                self.wait_for(lambda: time.monotonic() >= pause, 60, '')
+                self.pause(RETRY_PAUSE * attempt)
         raise UserAction(f'Đã mở trang NetEase {MAX_PAGE_OPENS} lần nhưng không tải được form đăng ký. Kiểm tra mạng rồi chọn Tiếp tục.')
 
     def reset_mailbox(self):
@@ -300,10 +378,26 @@ class BrowserAdapter:
         self.baseline = set()
 
     def run(self, row, password):
-        for attempt in range(1, MAX_MAILBOXES + 1):
+        from playwright.sync_api import Error as BrowserError
+        attempt = drops = 0
+        while True:
             try:
                 return self.register(row, password)
+            except BrowserError as exc:
+                closed = not self.browser or not self.browser.is_connected() or any(p and p.is_closed() for p in (self.page, self.mail))
+                # Once the registration was sent, or if the window was closed, only the user may continue.
+                if row['submitted'] or self.stage in ('final_submitted', 'verified') or closed:
+                    raise
+                drops += 1
+                code = re.search(r'net::\w+', str(exc))
+                reason = 'Mất kết nối tới trang web' + (f' ({code.group()})' if code else '') + '.'
+                self.reset_mailbox()
+                if drops > MAX_NETWORK_RETRIES:
+                    raise UserAction(f'{reason} Đã thử lại {MAX_NETWORK_RETRIES} lần. Kiểm tra mạng rồi chọn Tiếp tục.') from None
+                self.report('CẢNH BÁO', f'{reason} Tự thử lại với mail mới (lần {drops}/{MAX_NETWORK_RETRIES}).', row['username'], 'Thử lại')
+                self.pause(RETRY_PAUSE * drops)
             except MailboxError as exc:
+                attempt += 1
                 # Leave a clean state even on the last attempt, so a resume starts with a new mailbox.
                 self.reset_mailbox()
                 if attempt == MAX_MAILBOXES:
@@ -345,8 +439,9 @@ class BrowserAdapter:
 
         if self.stage == 'new':
             self.report('THÔNG TIN', 'Đang lấy hộp thư mới.', name, 'Email')
-            self.mail = self.context.new_page()
-            self.mail.goto(self.provider.url, wait_until='domcontentloaded')
+            if not self.take_spare():
+                self.mail = self.context.new_page()
+                self.mail.goto(self.provider.url, wait_until='domcontentloaded')
             def read_email():
                 value = self.mailbox_address()
                 return value if re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+', value) else None
@@ -358,7 +453,8 @@ class BrowserAdapter:
 
         email = next(r for r in self.store.rows(row['batch_id']) if r['username'] == name)['email']
         if self.stage == 'email_ready':
-            self.open_registration()
+            if not (self.page and self.page.locator('input[name="email"]').is_visible()):
+                self.open_registration()
             self.advance('form_ready', 'registering', 'Đã mở form đăng ký.')
 
         if self.stage == 'form_ready':
@@ -370,6 +466,7 @@ class BrowserAdapter:
             seen, retry_at = self.slow_popups, None
             def code_ready():
                 nonlocal seen, retry_at
+                self.prepare_next()
                 if self.page.locator('input[name="code"]').is_visible():
                     return True
                 if self.slow_popups != seen:
@@ -398,7 +495,7 @@ class BrowserAdapter:
             self.page.locator('.check-code .resister-continue-button').click()
 
         if self.stage == 'final_submitted':
-            self.wait_for(lambda: self.page.locator('.register-success-container').is_visible(), 30, 'Chưa xác định được kết quả sau khi gửi đăng ký. Không gửi lại; hãy kiểm tra trang hiện tại hoặc Đối chiếu tài khoản.')
+            self.wait_for(lambda: self.prepare_next() or self.page.locator('.register-success-container').is_visible(), 30, 'Chưa xác định được kết quả sau khi gửi đăng ký. Không gửi lại; hãy kiểm tra trang hiện tại hoặc Đối chiếu tài khoản.')
             box = self.page.locator('.register-success-container')
             if box.locator('.username').inner_text().strip() != name or box.locator('.email').inner_text().strip().lower() != email.lower() or not self.region_ok:
                 raise AppError('Thông tin trên màn hình thành công không khớp username/email/vùng đã yêu cầu.')
@@ -421,6 +518,7 @@ class BrowserAdapter:
         next_refresh = time.monotonic() + 5
         while time.monotonic() < deadline:
             self.check()
+            self.prepare_next()
             current = self.mailbox_address()
             if current and current != email.lower():
                 raise MailboxError('Hộp thư hiện tại không khớp email đăng ký.')
@@ -511,6 +609,9 @@ class DemoAdapter:
 
     def reconcile(self, row, password):
         return self.run(row, password)
+
+    def drop_spare(self):
+        pass
 
     def close(self):
         pass

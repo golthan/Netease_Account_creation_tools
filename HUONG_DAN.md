@@ -1,6 +1,6 @@
-# NetEase Account Creator 0.5.3
+# NetEase Account Creator 0.5.4
 
-Đóng phiên cũ, mở `NetEaseAccountCreator-0.5.3.exe` trong cùng thư mục để giữ tiến độ. Nếu tải ZIP từ GitHub, giải nén toàn bộ gói. Giữ thư mục `browsers` và `.state` cạnh EXE.
+Đóng phiên cũ, mở `NetEaseAccountCreator-0.5.4.exe` trong cùng thư mục để giữ tiến độ. Nếu tải ZIP từ GitHub, giải nén toàn bộ gói. Giữ thư mục `browsers` và `.state` cạnh EXE.
 
 | Tab | Cách sử dụng |
 | --- | --- |
@@ -32,11 +32,23 @@ Có thể tìm lại tài khoản tạm bỏ qua hoặc gặp lỗi bằng bộ 
 
 Khi mail không nhận được thư xác minh sau 180 giây, chương trình bỏ mail đó và lấy mail mới cho cùng username, tối đa 3 mail rồi mới dừng đợt. Muốn đổi ngay, bấm **Địa chỉ mới** trên trang mailtemp.vn trong lúc chờ thư. Sau khi đã gửi đăng ký, chương trình không tự đổi mail.
 
-Nếu trang NetEase không tải được trước khi điền form, chương trình tự mở lại bằng tab mới, tối đa 4 lần rồi mới dừng đợt.
+Trong lúc chờ mã, chương trình mở sẵn cửa sổ mail và form trống cho tài khoản kế tiếp để tiết kiệm thời gian; đừng đóng các cửa sổ này.
+
+Nếu trang NetEase không tải được trước khi điền form, chương trình tự mở lại bằng tab mới, tối đa 6 lần rồi mới dừng đợt. Nếu mất mạng ở trang mail hoặc bước khác trước khi gửi đăng ký, chương trình bỏ mail dở, chờ lâu dần rồi thử lại với mail mới, tối đa 6 lần. Sau khi đã gửi đăng ký thì không tự thử lại.
 
 **Tạm dừng** chờ xử lý xong tài khoản đăng ký hiện tại rồi dừng. **Dừng** yêu cầu ngắt tại điểm kiểm tra tiếp theo, có thể cần đối chiếu nếu đã gửi đăng ký. Cả hai đều cần bạn bấm Tiếp tục để chạy lại.
 
 **Xóa đã chọn** xóa các tài khoản đang chọn trong bảng (giữ Ctrl hoặc Shift để chọn nhiều). **Xóa phần dang dở của đợt** xóa mọi tài khoản chưa hoàn tất của đợt đang xem và giữ lại tài khoản đã hoàn tất. Chương trình hỏi lại và tự sao lưu trước khi xóa; muốn lấy lại thì dùng Khôi phục từ ZIP trong Cài đặt. Tài khoản trên NetEase không bị xóa.
+
+## Bàn giao sang máy khác
+
+1. Máy cũ: dừng đợt đang chạy, mở tab Tổng quan, chọn đợt trong Lịch sử các đợt đăng ký (giữ Ctrl để chọn nhiều) rồi bấm **Bàn giao đợt đã chọn** và lưu file.
+2. Chép file sang máy mới (cần bản 0.5.4 trở lên), bấm **Nhận bàn giao** và chọn file.
+3. Nhập mật khẩu dùng chung ở tab Lập tài khoản, chọn đợt và bấm **Tiếp tục**.
+
+Tài khoản chưa tạo rời khỏi máy cũ; email và phiên trình duyệt lấy dở bị bỏ, máy mới lấy email mới. Tài khoản đã gửi đăng ký nhưng chưa rõ kết quả ở lại máy cũ để đối chiếu. File không chứa mật khẩu nhưng có email nếu gửi kèm tài khoản đã hoàn tất. Mỗi file chỉ nhận trên một máy. Sau khi bàn giao, đừng khôi phục bản sao lưu cũ ở máy cũ vì các tài khoản đã chuyển sẽ hiện lại và có thể bị tạo trùng.
+
+## Sao lưu và khôi phục
 
 Sao lưu tự động được bật sẵn, chạy khi mở, khi hoàn tất đợt hoặc đóng ứng dụng và mỗi 10 phút nếu dữ liệu thay đổi. Chương trình giữ 10 ZIP gần nhất trong `backups/`. Bản sao lưu gồm SQLite, Markdown, cấu hình và các tệp kho Windows đã bảo vệ. Chọn **Sao lưu ngay** khi cần bản riêng trước một thay đổi.
 

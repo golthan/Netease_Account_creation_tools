@@ -23,6 +23,9 @@ from .game_templates import TEMPLATES
 # Limits sit between the match (<8) and non-match (>13) scores measured on the recording.
 SCREENS = [('loading', 30), ('privacy', 20), ('saved_login', 20), ('login_form', 11), ('setup', 5), ('menu', 6)]
 NEXT_LIMIT = 10
+# Seconds before the same screen may be clicked again: the game shows the result of a click within ~0.5 s,
+# but a second click on a screen that is fading out would land on the next one.
+REPEAT = {'saved_login': 2, 'privacy': 2, 'setup': 1.5, 'setup_next': 1.5}
 # Share of text pixels that differ from the recorded 'Start' word: at most 7 on every menu frame
 # recorded, over 20 for any other word. Above the limit the menu button is not Start (Resume).
 START_WORD_LIMIT = 15
@@ -68,8 +71,13 @@ class LoginFlow:
         self.agreed = False
         self.resume_since = None
         self.entered_at = None
+        self.clicked = (None, 0)
 
     def step(self, screen, now):
+        if screen in REPEAT:
+            if screen == self.clicked[0] and now - self.clicked[1] < REPEAT[screen]:
+                return None
+            self.clicked = (screen, now)
         if screen not in ('menu', 'resume'):
             self.menu_since = None
         if screen != 'resume':
@@ -113,8 +121,9 @@ class LoginFlow:
                 if now - self.menu_since >= 20:
                     raise AppError('Game đang ở menu mà chưa qua bước đăng nhập. Có thể game tự đăng nhập tài khoản khác; hãy đăng xuất rồi thử lại.')
                 return None
-            # The privacy dialog can take up to ~10 s after login; Start before it costs a second pass.
-            if now - self.menu_since >= (3 if self.agreed else 10):
+            # The privacy dialog opens by itself ~11 s after the menu returns; Start before it costs a second login (~20 s).
+            # Once agreed nothing else is expected; a repeated Start gets the slower pace.
+            if now - self.menu_since >= (12 if not self.agreed else 3 if self.starts else 1):
                 self.starts += 1
                 if self.starts > 3:
                     raise AppError('Bấm Start nhưng game không chuyển màn. Hãy xử lý trong game.')
@@ -278,6 +287,6 @@ class Game:
                 self.wait(3)
             elif action:
                 self.click(front[1], action)
-                self.wait(2 if action in ('agree', 'switch', 'start') else 1.5)
+                self.wait({'start': 2, 'switch': 1.2, 'agree': 1}.get(action, .5))
             else:
-                self.wait(.5)
+                self.wait(.3)

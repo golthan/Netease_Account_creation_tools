@@ -168,6 +168,8 @@ def test_pause_finishes_current_and_stop_interrupts(tmp_path):
             pass
         def start(self):
             pass
+        def drop_spare(self):
+            pass
         def run(self,row,password):
             started.set()
             assert proceed.wait(3)
@@ -232,4 +234,58 @@ def test_delete_changes_nothing_when_ledger_was_edited(tmp_path):
     with pytest.raises(AppError):
         store.delete_accounts(['botgolthan165'])
     assert len(store.rows()) == 3
+    store.close()
+
+
+def test_handover_moves_unfinished_work_once_and_can_come_back(tmp_path):
+    here, there = populated(tmp_path / 'a'), Store(tmp_path / 'b')
+    here.change_wwm('botgolthan165', 'confirmed', note='a | b')
+    done_batch = here.rows()[0]['batch_id']
+    batch = here.reserve(168, 4)
+    here.update('botgolthan168', email='sent@example.invalid', submitted=1, status='needs_user')
+    here.update('botgolthan169', email='half@example.invalid', status='needs_user')
+    file = tmp_path / 'work.json'
+    assert here.hand_over({batch, done_batch}, file, include_done=True) == (3, 3, ['botgolthan168'])
+    # The half-made account leaves without its mailbox; the submitted one stays for checking.
+    assert 'half@example.invalid' not in file.read_text(encoding='utf8')
+    assert [r['username'] for r in here.rows(batch)] == ['botgolthan168']
+    assert here.suggested_start() == 172
+    with pytest.raises(AppError, match='trùng'):
+        here.reserve(170, 1)
+    assert there.receive_handover(file) == (3, 3, 0)
+    rows = there.rows(batch)
+    assert [(r['username'], r['status'], r['email']) for r in rows] == [(f'botgolthan{i}', 'planned', None) for i in (169, 170, 171)]
+    assert [b['id'] for b in there.unfinished()] == [batch]
+    with pytest.raises(AppError, match='trùng'):
+        there.reserve(168, 1)
+    with pytest.raises(AppError, match='đã có trên máy này'):
+        there.receive_handover(file)
+    there.close()
+    there = Store(tmp_path / 'b')
+    first = there.managed_accounts()
+    first = next(r for r in first if r['username'] == 'botgolthan165')
+    assert first['state'] == 'confirmed' and first['email'] == '165@example.invalid' and first['note'] == 'a &#124; b'
+    # Work can be returned to the first computer, joining the rest of its batch.
+    there.complete('botgolthan169', 'fixture')
+    back = tmp_path / 'back.json'
+    assert there.hand_over({batch}, back, include_done=True) == (2, 1, [])
+    assert here.receive_handover(back) == (2, 1, 0)
+    assert [r['username'] for r in here.rows(batch)] == [f'botgolthan{i}' for i in range(168, 172)]
+    assert next(b for b in here.all_batches() if b['id'] == batch)['count'] == 4
+    here.close()
+    there.close()
+
+
+def test_handover_failure_keeps_the_work_here(tmp_path):
+    store = Store(tmp_path)
+    batch = store.reserve(165, 2)
+    store.path.write_text(store.path.read_text(encoding='utf8') + 'sửa tay', encoding='utf8')
+    file = tmp_path / 'work.json'
+    with pytest.raises(AppError):
+        store.hand_over({batch}, file)
+    assert len(store.rows(batch)) == 2 and not file.exists()
+    for bad in ('x', '[]', '{"format":"netease-handover-1","planned":[{"username":"a|1","sequence":1,"batch":"b"}],"completed":[],"reserved":[]}'):
+        file.write_text(bad, encoding='utf8')
+        with pytest.raises(AppError, match='không hợp lệ'):
+            store.receive_handover(file)
     store.close()
