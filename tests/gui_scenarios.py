@@ -68,6 +68,17 @@ def test_game_queue_advances_after_save_only(tmp_path, monkeypatch):
     assert app.current_choice.get() == 'second1'
     assert app.wwm_tree.item('first300','values')[1] == 'Đã xác nhận'
     assert app.store.game_accounts()[0]['game_id'] is None
+    app.store.reserve(20, 1, 'first')
+    app.store.complete('first20', 'fixture')
+    app.render_wwm()
+    assert app.wwm_tree.get_children() == ('first20', 'first300', 'second1')
+    app.note_text.insert('1.0', 'đang gõ')
+    next(w for w in widgets(app.game_tab) if isinstance(w, ttk.Button) and 'Sắp xếp' in w['text']).invoke()
+    assert app.wwm_tree.get_children() == app.current_choice['values'] == ('second1', 'first20', 'first300')
+    assert app.current_name.get() == 'second1' and 'đang gõ' in app.note_text.get('1.0', 'end')
+    app.save_ui_settings()
+    from netease_creator.storage import preferences
+    assert preferences(tmp_path)['sort_by_number'] is True
     app.close()
     app.runner.thread.join(3)
     app.poll()

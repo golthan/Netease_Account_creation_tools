@@ -13,6 +13,12 @@ STATES = {'pending': 'Chưa xác nhận', 'confirmed': 'Đã xác nhận',
 HANDOVER = 'netease-handover-1'
 
 
+def name_order(username, by_number=False):
+    prefix, number = re.fullmatch(r'(.*?)([0-9]*)', username).groups()
+    prefix, number = prefix.casefold(), int(number or 0)
+    return (number, prefix) if by_number else (prefix, number)
+
+
 class ManagementStore:
     def setup_management(self):
         self.db.executescript('''

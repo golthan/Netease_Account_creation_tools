@@ -9,7 +9,7 @@ from pathlib import Path
 from tkinter import ttk, filedialog, messagebox
 
 from .core import AppError, Secrets, local_time
-from .management import STATES
+from .management import STATES, name_order
 from .storage import backup, validate_backup, save_preferences, preferences
 
 
@@ -151,7 +151,8 @@ class ManagementUI:
         return tree
 
     def completed_accounts(self):
-        return [r for r in self.store.managed_accounts() if r['registration_status']=='completed']
+        rows = [r for r in self.store.managed_accounts() if r['registration_status']=='completed']
+        return sorted(rows, key=lambda r: name_order(r['username'], self.settings['sort_by_number']))
 
     def ensure_current(self):
         rows = self.completed_accounts()
@@ -190,8 +191,12 @@ class ManagementUI:
         find = ttk.Entry(left, textvariable=self.search)
         find.pack(fill='x', pady=(0,6))
         find.bind('<KeyRelease>', lambda e: fill())
-        filt = ttk.Combobox(left, values=['Tất cả', *STATES.values()], textvariable=self.state_filter, state='readonly')
-        filt.pack(fill='x', pady=(0,8))
+        filter_bar = ttk.Frame(left)
+        filter_bar.pack(fill='x', pady=(0,8))
+        sort_button = ttk.Button(filter_bar, width=24)
+        sort_button.pack(side='right', padx=(8,0))
+        filt = ttk.Combobox(filter_bar, values=['Tất cả', *STATES.values()], textvariable=self.state_filter, state='readonly')
+        filt.pack(side='left', fill='both', expand=True)
         filt.bind('<<ComboboxSelected>>', lambda e: fill())
         self.wwm_tree = self.make_tree(left, [('name','Tài khoản',160), ('state','Trạng thái',130)], height=7)
         for s, color in [('confirmed','#087665'),('error','#b42318'),('skipped','#805d16'),('pending','#1f7fc4')]:
@@ -202,6 +207,17 @@ class ManagementUI:
             for r in rows:
                 if (not query or query in (r['username']+' '+(r['email'] or '')+' '+html.unescape(r['note'])).casefold()) and (state=='Tất cả' or STATES[r['state']]==state):
                     self.wwm_tree.insert('', 'end', iid=r['username'], values=(r['username'],STATES[r['state']]), tags=(r['state'],))
+        def show_sort():
+            sort_button.configure(text='Sắp xếp: ' + ('Số thứ tự' if self.settings['sort_by_number'] else 'Tiền tố'))
+        def toggle_sort():
+            self.settings['sort_by_number'] = not self.settings['sort_by_number']
+            rows[:] = self.completed_accounts()
+            show_sort()
+            fill()
+            self.current_choice.configure(values=[r['username'] for r in rows])
+            self.show_upcoming(rows)
+        sort_button.configure(command=toggle_sort)
+        show_sort()
         fill()
         self.current_choice = ttk.Combobox(right, values=[r['username'] for r in rows], textvariable=self.current_name, state='readonly', font=('Segoe UI Semibold',13))
         self.current_choice.pack(fill='x', ipady=4, pady=(3,8))
@@ -252,6 +268,10 @@ class ManagementUI:
             self.note_text.delete('1.0','end')
             self.note_text.insert('1.0', html.unescape(current['note']) if current else '')
             self.wwm_state_label.configure(text=STATES[current['state']] if current else 'Không có tài khoản đang chọn')
+        self.show_upcoming(rows)
+
+    def show_upcoming(self, rows):
+        if hasattr(self, 'upcoming_label') and self.upcoming_label.winfo_exists():
             self.upcoming_label.configure(text=self.upcoming_text(rows))
         if self.mini and self.mini.winfo_exists():
             self.mini_next.configure(text=self.upcoming_text(rows))

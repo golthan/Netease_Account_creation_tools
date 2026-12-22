@@ -1,4 +1,4 @@
-# Kiểm thử phiên bản 0.5.4
+# Kiểm thử phiên bản 0.5.5
 
 Đã chạy thành công 71 bài kiểm thử trên Windows với Python 3.13. Bộ kiểm thử dùng dữ liệu tạm và các trang web mô phỏng.
 

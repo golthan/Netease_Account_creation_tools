@@ -1,12 +1,12 @@
-# NetEase Account Creator 0.5.4
+# NetEase Account Creator 0.5.5
 
-Đóng phiên cũ, mở `NetEaseAccountCreator-0.5.4.exe` trong cùng thư mục để giữ tiến độ. Nếu tải ZIP từ GitHub, giải nén toàn bộ gói. Giữ thư mục `browsers` và `.state` cạnh EXE.
+Đóng phiên cũ, mở `NetEaseAccountCreator-0.5.5.exe` trong cùng thư mục để giữ tiến độ. Nếu tải ZIP từ GitHub, giải nén toàn bộ gói. Giữ thư mục `browsers` và `.state` cạnh EXE.
 
 | Tab | Cách sử dụng |
 | --- | --- |
 | Tổng quan | Xem tiến độ và lịch sử. Nhấp đúp một đợt để xem tài khoản ở tab Lập tài khoản. CSV có thể mở bằng Excel. |
 | Lập tài khoản | Chọn tiền tố, số bắt đầu và số lượng. Bắt đầu hoặc tiếp tục đợt. Dừng khi có lỗi. |
-| Where Winds Meet | Tìm theo tên, email hoặc ghi chú. Lọc trạng thái, chọn tài khoản từ bảng hoặc hộp chọn. |
+| Where Winds Meet | Tìm theo tên, email hoặc ghi chú. Lọc trạng thái, chọn tài khoản từ bảng hoặc hộp chọn. Nút Sắp xếp đổi giữa xếp theo tiền tố và theo số thứ tự. |
 | Cài đặt | Lưu đường dẫn launcher, tùy chọn hiển thị trên cùng, âm thanh và sao lưu tự động. |
 
 Trong tab WWM, bấm **Mở launcher và bấm Enter Game**. Nút này chỉ mở game. Giữ launcher phía trước để chương trình tìm nút Enter Game trong tối đa 30 giây. Nếu nhận diện thất bại, chương trình thông báo để bạn bấm trực tiếp.
@@ -15,7 +15,7 @@ Trong tab WWM, bấm **Mở launcher và bấm Enter Game**. Nút này chỉ m�
 
 Bấm **Sao chép tài khoản**, dán vào game. Bấm **Sao chép mật khẩu**, dán trong 20 giây. Chương trình không theo dõi Ctrl+V. Mật khẩu riêng của tài khoản được ưu tiên, nếu chưa lưu riêng thì dùng ô mật khẩu chung ở tab đầu. **Đặt mật khẩu riêng** chỉ lưu giá trị trong ứng dụng, không đổi mật khẩu trên NetEase.
 
-Sau khi tự đăng nhập và kiểm tra nhân vật, bấm **Chuyển tiếp tài khoản tiếp theo**. Chương trình lưu xác nhận vào cơ sở dữ liệu và `accounts.md`, rồi chọn tên tiếp theo đang chờ theo thứ tự lưu.
+Sau khi tự đăng nhập và kiểm tra nhân vật, bấm **Chuyển tiếp tài khoản tiếp theo**. Chương trình lưu xác nhận vào cơ sở dữ liệu và `accounts.md`, rồi chọn tên tiếp theo đang chờ theo thứ tự sắp xếp của danh sách.
 
 | Thao tác WWM | Kết quả |
 | --- | --- |

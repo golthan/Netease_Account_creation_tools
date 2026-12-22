@@ -12,7 +12,8 @@ from .core import AppError, atomic_write, utc_now
 
 DEFAULTS = {'launcher': r'E:\WWMclient\wwm\Win32\deploy\launcher.exe',
             'geometry': '1180x900', 'tab': 0, 'topmost': False, 'sound': False,
-            'auto_backup': True, 'prefix': 'botgolthan', 'auto_game': False, 'mail_site': 'mailtemp.vn'}
+            'auto_backup': True, 'prefix': 'botgolthan', 'auto_game': False, 'mail_site': 'mailtemp.vn',
+            'sort_by_number': False}
 
 
 def preferences(root):

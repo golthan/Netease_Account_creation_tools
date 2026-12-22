@@ -1,5 +1,9 @@
 # Lịch sử thay đổi
 
+## 0.5.5
+
+- Nút Sắp xếp ở tab Where Winds Meet: xếp danh sách theo tiền tố hoặc theo số thứ tự. Tài khoản tiếp theo cũng đi theo thứ tự đang chọn.
+
 ## 0.5.4
 
 - Tạo tài khoản nhanh hơn: trong lúc chờ mã của tài khoản hiện tại, chương trình mở sẵn hộp mail và form trống cho tài khoản kế tiếp (chưa điền, chưa gửi gì).
