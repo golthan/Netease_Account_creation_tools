@@ -1,5 +1,9 @@
 # Lịch sử thay đổi
 
+## 0.5.3
+
+- Tab Lập tài khoản có thêm nút Xóa đã chọn và Xóa phần dang dở của đợt. Chương trình hỏi lại và tự sao lưu trước khi xóa; tên đã gửi đăng ký vẫn được giữ chỗ để không đăng ký trùng.
+
 ## 0.5.2
 
 - Popup "Slow connection" của NetEase (thỉnh thoảng hiện khi bấm Continue) được tự bấm Confirm rồi làm tiếp, không dừng cả đợt. Nếu ô nhập mã chưa hiện thì bấm Continue lại; bước gửi đăng ký cuối không bao giờ gửi lại.

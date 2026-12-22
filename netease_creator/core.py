@@ -373,10 +373,7 @@ class Store(ManagementStore):
 
     def unfinished(self):
         with self.guard:
-            return [dict(r) for r in self.db.execute("""SELECT b.*, a.username AS first_name, z.username AS last_name
-                FROM batches b JOIN accounts a ON a.batch_id=b.id AND a.sequence=b.start
-                JOIN accounts z ON z.batch_id=b.id AND z.sequence=b.start+(b.count-1)
-                WHERE b.status!='completed' ORDER BY b.created_at DESC""")]
+            return [dict(r) for r in self.db.execute("SELECT * FROM batches WHERE status!='completed' ORDER BY created_at DESC")]
 
     def set_batch(self, batch, status):
         with self.guard, self.db:

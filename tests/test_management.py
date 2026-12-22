@@ -187,3 +187,49 @@ def test_pause_finishes_current_and_stop_interrupts(tmp_path):
     runner.close()
     runner.thread.join(3)
     store.close()
+
+
+def test_delete_unfinished_and_completed_accounts(tmp_path):
+    store = populated(tmp_path)
+    old = store.rows()[0]['batch_id']
+    store.set_batch(old, 'completed')
+    store.change_wwm('botgolthan165', 'confirmed', note='ghi chú')
+    store.record_game_id('botgolthan165', '12345', seen_loading=True)
+    batch = store.reserve(168, 4)
+    store.update('botgolthan168', email='168@example.invalid')
+    store.complete('botgolthan168', 'fixture')
+    store.update('botgolthan169', submitted=1)
+    store.record_error('botgolthan169', 'x', 'x', 'needs_user')
+    store.save_account_password('botgolthan169', 'fixture-secret')
+    # Unfinished part of a batch: the finished account stays and the batch closes.
+    assert store.delete_accounts(['botgolthan169', 'botgolthan170', 'botgolthan171']) == 3
+    assert [r['username'] for r in store.rows(batch)] == ['botgolthan168'] and not store.unfinished()
+    assert next(b for b in store.all_batches() if b['id'] == batch)['count'] == 1
+    assert not store.account_password('botgolthan169')
+    # A never-sent name is free again; one already sent to NetEase is not.
+    store.reserve(170, 2)
+    with pytest.raises(AppError, match='trùng'):
+        store.reserve(169, 1)
+    # Removing the first account of a batch must not hide the rest of it.
+    store.delete_accounts(['botgolthan170'])
+    assert len(store.unfinished()) == 1
+    store.delete_accounts(['botgolthan165', 'botgolthan166', 'botgolthan167'])
+    assert old not in {b['id'] for b in store.all_batches()}
+    with pytest.raises(AppError):
+        store.delete_accounts(['botgolthan165'])
+    store.close()
+    store = Store(tmp_path)
+    assert [r['username'] for r in store.rows()] == ['botgolthan168', 'botgolthan171']
+    assert 'botgolthan165' not in store.path.read_text(encoding='utf8')
+    archives = [json.loads(ZipFile(p).read('manifest.json'))['reason'] for p in (tmp_path / 'backups').glob('*.zip')]
+    assert archives == ['before-delete'] * 3
+    store.close()
+
+
+def test_delete_changes_nothing_when_ledger_was_edited(tmp_path):
+    store = populated(tmp_path)
+    store.path.write_text(store.path.read_text(encoding='utf8') + 'sửa tay', encoding='utf8')
+    with pytest.raises(AppError):
+        store.delete_accounts(['botgolthan165'])
+    assert len(store.rows()) == 3
+    store.close()

@@ -202,3 +202,18 @@ def test_slow_connection_popup_is_confirmed_and_the_form_continues(tmp_path):
     finally:
         adapter.close()
         store.close()
+
+
+def test_deleted_then_recreated_name_starts_from_a_new_mailbox(tmp_path, monkeypatch):
+    monkeypatch.setattr(browser, 'MAX_SLOW_POPUPS', 0)
+    adapter, store, batch, state = make_adapter(tmp_path, slow=1)
+    try:
+        with pytest.raises(UserAction, match='Slow connection'):
+            adapter.run(store.rows(batch)[0], 'test-only-password')
+        store.delete_accounts(['botgolthan165'])
+        batch = store.reserve(165, 1)
+        assert adapter.run(store.rows(batch)[0], 'test-only-password')
+        assert state['creates'] == [{'name': 'botgolthan165', 'code': '024817', 'email': 'fixture2@example.invalid'}]
+    finally:
+        adapter.close()
+        store.close()

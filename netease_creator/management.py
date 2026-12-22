@@ -122,6 +122,35 @@ class ManagementStore:
                 MAX(a.username) AS last_name, SUM(a.status='completed') AS done FROM batches b
                 JOIN accounts a ON a.batch_id=b.id GROUP BY b.id ORDER BY b.created_at DESC''')]
 
+    def delete_accounts(self, usernames):
+        """Forget accounts locally, after a backup. Names already sent to NetEase stay reserved so they are not registered twice."""
+        from .core import AppError
+        from .storage import backup
+        with self.guard:
+            rows = [r for r in self.rows() if r['username'] in set(usernames)]
+            if not rows:
+                raise AppError('Chưa chọn tài khoản để xóa.')
+            backup(self, 'before-delete')
+            names = [(r['username'],) for r in rows]
+            with self.db:
+                for table in ('jianghu_confirmations', 'game_ids', 'manual_wwm', 'account_details', 'errors', 'activity', 'imported_names', 'accounts'):
+                    self.db.executemany(f'DELETE FROM {table} WHERE username=?', names)
+                self.db.executemany('INSERT INTO imported_names VALUES (?)',
+                                    [(r['username'],) for r in rows if r['submitted'] or r['status'] == 'completed'])
+                for batch in {r['batch_id'] for r in rows}:
+                    left = self.rows(batch)
+                    if not left:
+                        self.db.execute('DELETE FROM batches WHERE id=?', (batch,))
+                        continue
+                    done = all(r['status'] == 'completed' for r in left)
+                    self.db.execute("UPDATE batches SET count=?, status=CASE WHEN ? THEN 'completed' ELSE status END WHERE id=?", (len(left), done, batch))
+                self.sync_markdown()
+            for name, in names:
+                self.notes.pop(name, None)
+                for secret in ('session_' + name, self.password_key(name)):
+                    (self.root / '.state' / f'{secret}.bin').unlink(missing_ok=True)
+            return len(rows)
+
     def export_csv(self, path):
         from .core import atomic_write
         def safe(value):

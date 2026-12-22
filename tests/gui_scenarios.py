@@ -100,11 +100,17 @@ def test_gui_demo_mode_stop_resume_filter_clear(tmp_path):
     app.render_logs()
     assert '[LỖI]' not in app.log_text.get('1.0', 'end')
     assert app.error_label['text']
+    app.table.selection_set('botgolthan167')
+    app.delete_selected()
+    assert app.table.get_children() == ('botgolthan165', 'botgolthan166')
     app.runner.adapter.fail_at = None
     app.resume()
     pump(root, lambda: not app.runner.active.is_set() and str(app.buttons['Bắt đầu']['state']) == 'normal')
-    assert len(app.table.get_children()) == 3
+    assert len(app.table.get_children()) == 2
     assert all(r['status'] == 'completed' for r in app.store.rows(app.batch))
+    app.batch = app.store.reserve(170, 2)
+    app.delete_unfinished()
+    assert not app.batch and not app.table.get_children() and app.start.get() == '167'
     before = app.store.path.read_bytes()
     app.clear_logs()
     assert not app.logs.rows

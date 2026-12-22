@@ -165,9 +165,12 @@ class Application(ManagementUI):
         batch_row.pack(fill='x', pady=(5, 0))
         ttk.Label(batch_row, text='Đợt đăng ký:').pack(side='left')
         self.batch_choice = tk.StringVar()
-        self.batch_picker = ttk.Combobox(batch_row, textvariable=self.batch_choice, state='readonly', width=62)
+        self.batch_picker = ttk.Combobox(batch_row, textvariable=self.batch_choice, state='readonly', width=44)
         self.batch_picker.pack(side='left', padx=8)
         self.batch_picker.bind('<<ComboboxSelected>>', self.select_batch)
+        for title, command in [('Xóa đã chọn', self.delete_selected), ('Xóa phần dang dở của đợt', self.delete_unfinished)]:
+            self.buttons[title] = ttk.Button(batch_row, text=title, command=command)
+            self.buttons[title].pack(side='left', padx=(0, 6))
         self.auto_game = tk.BooleanVar(value=self.settings['auto_game'])
         self.game_check = ttk.Checkbutton(batch_row, text='Mở game khi xong đợt', variable=self.auto_game)
         self.game_check.pack(side='right', padx=6)
@@ -349,6 +352,45 @@ class Application(ManagementUI):
             except Exception as exc:
                 self.show_error(exc)
         ttk.Button(body, text='Xác nhận đã đối chiếu', command=manual).pack(anchor='w')
+
+    def delete_selected(self):
+        self.delete_rows([r for r in self.store.rows(self.batch) if r['username'] in self.table.selection()] if self.batch else [],
+                         'Chọn tài khoản trong bảng trước khi xóa. Giữ Ctrl hoặc Shift để chọn nhiều.')
+
+    def delete_unfinished(self):
+        self.delete_rows([r for r in self.store.rows(self.batch) if r['status'] != 'completed'] if self.batch else [],
+                         'Đợt này không có tài khoản dang dở.')
+
+    def delete_rows(self, rows, empty):
+        try:
+            if self.runner.active.is_set() or self.auto_stop or self.mode_changing:
+                raise AppError('Chờ tác vụ dừng rồi mới xóa.')
+            if not rows:
+                raise AppError(empty)
+            names = [r['username'] for r in rows]
+            done = sum(r['status'] == 'completed' for r in rows)
+            sent = sum(r['status'] != 'completed' and r['submitted'] for r in rows)
+            message = f'Xóa {len(rows)} tài khoản khỏi chương trình và accounts.md?\n\n' + ', '.join(names[:8]) + (f' … {names[-1]}' if len(names) > 8 else '')
+            if done:
+                message += f'\n\n{done} tài khoản ĐÃ HOÀN TẤT. Sau khi xóa, chương trình không còn email và mật khẩu riêng của chúng.'
+            if sent:
+                message += f'\n\n{sent} tài khoản đã gửi đăng ký, có thể đã được tạo trên NetEase.'
+            message += '\n\nTài khoản trên NetEase không bị xóa. Chương trình sao lưu trước khi xóa; có thể khôi phục trong Cài đặt.'
+            if not self.smoke and not messagebox.askyesno('Xóa tài khoản', message, icon='warning', default='no', parent=self.root):
+                return
+            self.store.delete_accounts(names)
+            self.logs.append('THÔNG TIN', f'Đã xóa {len(names)} tài khoản; bản sao lưu nằm trong thư mục backups.', self.batch)
+            if not self.store.rows(self.batch):
+                unfinished = self.store.unfinished()
+                self.batch = unfinished[0]['id'] if unfinished else ''
+            self.start.set(str(self.store.suggested_start(self.prefix.get())))
+            self.error_label.configure(text='')
+            self.ensure_current()
+            self.sync_current_display()
+            self.refresh()
+            self.render_logs()
+        except Exception as exc:
+            self.show_error(exc)
 
     def launch_game(self):
         if self.store.demo or self.shutting_down:

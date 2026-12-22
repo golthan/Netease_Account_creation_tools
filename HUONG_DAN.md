@@ -1,6 +1,6 @@
-# NetEase Account Creator 0.5.2
+# NetEase Account Creator 0.5.3
 
-Đóng phiên cũ, mở `NetEaseAccountCreator-0.5.2.exe` trong cùng thư mục để giữ tiến độ. Nếu tải ZIP từ GitHub, giải nén toàn bộ gói. Giữ thư mục `browsers` và `.state` cạnh EXE.
+Đóng phiên cũ, mở `NetEaseAccountCreator-0.5.3.exe` trong cùng thư mục để giữ tiến độ. Nếu tải ZIP từ GitHub, giải nén toàn bộ gói. Giữ thư mục `browsers` và `.state` cạnh EXE.
 
 | Tab | Cách sử dụng |
 | --- | --- |
@@ -35,6 +35,8 @@ Khi mail không nhận được thư xác minh sau 180 giây, chương trình b�
 Nếu trang NetEase không tải được trước khi điền form, chương trình tự mở lại bằng tab mới, tối đa 4 lần rồi mới dừng đợt.
 
 **Tạm dừng** chờ xử lý xong tài khoản đăng ký hiện tại rồi dừng. **Dừng** yêu cầu ngắt tại điểm kiểm tra tiếp theo, có thể cần đối chiếu nếu đã gửi đăng ký. Cả hai đều cần bạn bấm Tiếp tục để chạy lại.
+
+**Xóa đã chọn** xóa các tài khoản đang chọn trong bảng (giữ Ctrl hoặc Shift để chọn nhiều). **Xóa phần dang dở của đợt** xóa mọi tài khoản chưa hoàn tất của đợt đang xem và giữ lại tài khoản đã hoàn tất. Chương trình hỏi lại và tự sao lưu trước khi xóa; muốn lấy lại thì dùng Khôi phục từ ZIP trong Cài đặt. Tài khoản trên NetEase không bị xóa.
 
 Sao lưu tự động được bật sẵn, chạy khi mở, khi hoàn tất đợt hoặc đóng ứng dụng và mỗi 10 phút nếu dữ liệu thay đổi. Chương trình giữ 10 ZIP gần nhất trong `backups/`. Bản sao lưu gồm SQLite, Markdown, cấu hình và các tệp kho Windows đã bảo vệ. Chọn **Sao lưu ngay** khi cần bản riêng trước một thay đổi.
 

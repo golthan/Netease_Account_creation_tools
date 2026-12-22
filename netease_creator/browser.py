@@ -315,7 +315,9 @@ class BrowserAdapter:
         name = row['username']
         mail_closed = self.mail and self.mail.is_closed() and not row['submitted']
         site_changed = self.provider is not MAIL_SITES[self.mail_site] and not row['submitted']
-        if self.name != name or not self.context or (self.page and self.page.is_closed()) or mail_closed or site_changed:
+        # The account was deleted and reserved again: the open form belongs to the old attempt.
+        recreated = self.stage != 'new' and not row['email']
+        if self.name != name or recreated or not self.context or (self.page and self.page.is_closed()) or mail_closed or site_changed:
             self.name = name
             self.network_error = None
             self.slow_popups = 0
